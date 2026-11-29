@@ -1,0 +1,85 @@
+{
+  "schema": "geox-t11-science-candidate-input-v1",
+  "status": "UNSIGNED_CANDIDATE_ONLY",
+  "qualification": "NOT_ESTABLISHED",
+  "target_transfer": "NOT_ESTABLISHED",
+  "candidates": [
+    {
+      "id": "CORN-LAIDIG-2025-01",
+      "crop": "MAIZE",
+      "doi": "10.1007/s00122-025-05085-6",
+      "pmcid": "PMC12612010",
+      "title": "Breeding progress of grain and forage maize in long-term variety trials compared to on-farm yield development",
+      "publisher_url": "https://link.springer.com/article/10.1007/s00122-025-05085-6",
+      "license": "CC BY 4.0",
+      "claims": [
+        {
+          "locator": "Materials and methods / Maize variety trials",
+          "anchor": "rainfed conditions",
+          "finding": "German official variety trials 1987–2023 distinguish grain and forage utilization and early, medium and late maturity groups under rainfed conditions.",
+          "decision_use": "Select utilization and maturity group before evaluating growing season or yield."
+        },
+        {
+          "locator": "Abstract",
+          "anchor": "22.6%",
+          "finding": "Grain trial-to-farm yield gap fell from 30.1% to 22.6%; forage dry-matter gap increased from 15.1% to 32.1%.",
+          "decision_use": "Do not use trial potential directly as farm yield."
+        }
+      ],
+      "context_required": [
+        "utilization_grain_or_forage",
+        "hybrid_maturity_group",
+        "target_season",
+        "thermal_time_and_frost",
+        "soil_and_water",
+        "management",
+        "regional_farm_yield_evidence"
+      ],
+      "limitations": [
+        "German historical aggregates are not target field forecasts.",
+        "No universal thermal threshold, sowing date, pH, water prescription or crop recommendation established.",
+        "Forage dry matter and grain yields are distinct endpoints."
+      ]
+    },
+    {
+      "id": "SOY-SCHOVING-2020-01",
+      "crop": "SOYBEAN",
+      "doi": "10.3389/fpls.2019.01755",
+      "pmcid": "PMC7000526",
+      "title": "Combining Simple Phenotyping and Photothermal Algorithm for the Prediction of Soybean Phenology: Application to a Range of Common Cultivars Grown in Europe",
+      "publisher_url": "https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2019.01755/full",
+      "license": "CC BY 4.0",
+      "claims": [
+        {
+          "locator": "Discussion / Simple Algorithm of Phenology",
+          "anchor": "5.61",
+          "finding": "The study reports VE–R7 phenology prediction RMSE of 5.61 days for its field validation.",
+          "decision_use": "Evaluate cultivar-specific phenology and quantify the limits of season-length estimation."
+        },
+        {
+          "locator": "Abstract",
+          "anchor": "photoperiod",
+          "finding": "European cultivars differ in photothermal response; maturity group alone does not establish local phenology.",
+          "decision_use": "Require cultivar and photoperiod/temperature context rather than a universal soybean season length."
+        }
+      ],
+      "context_required": [
+        "cultivar",
+        "maturity_group",
+        "latitude",
+        "photoperiod",
+        "daily_temperature",
+        "sowing_date",
+        "frost_risk",
+        "soil_and_water",
+        "management"
+      ],
+      "limitations": [
+        "Controlled germination cardinal temperatures are not universal field sowing thresholds.",
+        "Validation error is not target-field uncertainty or a yield guarantee.",
+        "Field trials near Toulouse and tested cultivars do not establish applicability to the target farm.",
+        "No soil pH or water prescription established."
+      ]
+    }
+  ]
+}
