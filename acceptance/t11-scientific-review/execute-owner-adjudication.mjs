@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
 import {execFileSync} from 'node:child_process';
 import {replayAuthorityRecoverySnapshot} from '../../packages/recovery-operations/src/index.mjs';
 import {publishKnowledgeGovernancePolicy,authorizeKnowledgeQualification,recordAuthorizationDecision} from '../../packages/authorization/src/index.mjs';
@@ -18,7 +19,9 @@ assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');assert.equal(proces
 const event=read(process.env.GITHUB_EVENT_PATH);
 assert.equal(event.repository.owner.id,b.ownerId);assert.equal(event.sender.id,b.ownerId);assert.equal(event.pull_request.number,b.pr);assert.equal(event.pull_request.draft,true);assert.equal(event.pull_request.head.ref,b.branch);assert.equal(event.pull_request.head.repo.full_name,b.repository);
 assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),event.pull_request.head.sha);
-assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),b.predecessorHead);
+assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),'353c0760cc3e624e9e643f0237f6203690fcfe39');
+assert.equal(execFileSync('git',['rev-parse','HEAD^^'],{encoding:'utf8'}).trim(),b.predecessorHead);
+assert.deepEqual(execFileSync('git',['diff','--name-only',b.predecessorHead,'HEAD'],{encoding:'utf8'}).trim().split('\n').sort(),['.github/workflows/t11-owner-adjudication.yml','acceptance/t11-scientific-review/execute-owner-adjudication.mjs','acceptance/t11-scientific-review/owner-adjudication-binding.json'].sort());
 assert.ok(process.env.GITHUB_TOKEN);
 const response=await fetch('https://api.github.com/repos/'+b.repository+'/issues/comments/'+b.ownerCommentId,{headers:{authorization:'Bearer '+process.env.GITHUB_TOKEN,accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error'});
 assert.equal(response.status,200,'OWNER_COMMENT_READBACK_REQUIRED');
@@ -73,7 +76,15 @@ for(const row of packet.rows){
   assert.equal(qualification.qualifiedUseStatus({qualifiedKnowledgeRef:knowledge.ref,qualificationTarget:d.qualificationTarget}),'QUALIFIED');
   assert.equal(qualification.qualifiedUseStatus({qualifiedKnowledgeRef:knowledge.ref,qualificationTarget:{use:'IRRIGATION'}}),'UNQUALIFIED');
   assert.deepEqual(knowledge.semanticPayload.allowedUses,[d.qualificationTarget]);
-  assert.deepEqual(knowledge.semanticPayload.transportConstraints,d.transportConstraints);
+  // Native K04 aggregates each value together with its exact qualification-decision reference.
+  for(const field of ['transportConstraints','semanticPreconditions','limitations','effectModifiers']){
+   const actual=knowledge.semanticPayload[field],expected=d[field];
+   assert.equal(actual.length,expected.length);
+   for(const item of actual)assert.deepEqual(item.qualificationDecisionRef,decision.ref);
+   const remaining=actual.map(x=>x.value);
+   for(const value of expected){const i=remaining.findIndex(x=>isDeepStrictEqual(x,value));assert.ok(i>=0,field+' lost an approved value');remaining.splice(i,1);}
+   assert.equal(remaining.length,0);
+  }
  }else{
   assert.equal(row.id,'S02');assert.equal(d.disposition,'PROHIBIT_USE');
   assert.throws(()=>qualification.publishQualifiedKnowledge({qualifiedKnowledgeLogicalId:'science.t11.owner.qualified.s02',qualifiedKnowledgeVersion:'1',qualificationDecisionRefs:[decision.ref],audit:audit(id+':prohibited-publication')}),e=>e.code==='QUALIFIED_USE_REQUIRED');
