@@ -1,0 +1,1283 @@
+{
+  "status": "UNSIGNED_SCIENTIFIC_REVIEW_AND_K02_CORRECTION_PROPOSAL",
+  "priorArtifact": 15348868188,
+  "priorHead": "fae4508609668e6d13c093b86fde046520660479",
+  "reviewArtifact": 15350987562,
+  "rows": [
+    {
+      "id": "C01",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:1aceb3c2d39e0952feea0e52665e29f80389839c9b6d5500fcaae4d8ca976743"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:b48787d18778bc7a324677dca75b16e011cc7b999b0a7e7e56ab780a0e61a58e"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:bd9587979a63692fe22dae4585709fcb35e21a145939acb211f2f0b7d446f212"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01/claim/C01",
+          "version": "1",
+          "semanticHash": "sha256:3b046da542ca3fe615eb3ea16e8ad4be3b362a7d4649f339bacd3ab4a304dc98"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01/source-context/C01",
+          "version": "1",
+          "semanticHash": "sha256:f6c07493e667f943cd7ec8deb8eb4e516490d67839e16c9bdf4073b7a8c1b0f5"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "原始命题与官方试验方法段一致；限德国雨养试验及利用方向分类。",
+      "proposedAssertion": "German official variety trials 1987–2023 distinguish grain and forage utilization and early, medium and late maturity groups under rainfed conditions.",
+      "proposedBoundedUse": "要求先明确品种熟期及用途",
+      "prohibitedExtrapolation": "不得推导荷兰播种日期、积温或产量",
+      "remaining": "maturity_group,utilization,local_validation",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Germany",
+          "paragraph_sha256": "e030946fe0faba90ef96994e8b02482456c6271b042830b4fc46e87742d9de06"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.water_regime",
+          "valueCandidate": "rainfed",
+          "paragraph_sha256": "e030946fe0faba90ef96994e8b02482456c6271b042830b4fc46e87742d9de06"
+        },
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.maturity_group",
+          "valueCandidate": "early, medium, late",
+          "paragraph_sha256": "e030946fe0faba90ef96994e8b02482456c6271b042830b4fc46e87742d9de06"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.utilization_endpoint",
+          "valueCandidate": "grain dry matter / whole-plant dry matter",
+          "paragraph_sha256": "e030946fe0faba90ef96994e8b02482456c6271b042830b4fc46e87742d9de06"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C02",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c02.b5909361e6a1287ccfa223a7",
+          "version": "1",
+          "semanticHash": "sha256:1c5cb0d7f791746f021fdb0ed179d284e88e468cbe1e7bc72de8bb3018a88064"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c02.b5909361e6a1287ccfa223a7",
+          "version": "1",
+          "semanticHash": "sha256:ffeb1cdf5c76cf40e6ea1dae5c78a24a6a8e7fb9b63f1996ed8c8f02972ff3e1"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c02.b5909361e6a1287ccfa223a7",
+          "version": "1",
+          "semanticHash": "sha256:4b1f14cb9c1dd2a61c9e1381bc22775b0d57776a897e506d0d5ab56faf9304ab"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c02.b5909361e6a1287ccfa223a7/claim/C02",
+          "version": "1",
+          "semanticHash": "sha256:129be82f8115b242fdcfd72ab846efaa9f8f7bd7753e7fd798e116eb15133482"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c02.b5909361e6a1287ccfa223a7/source-context/C02",
+          "version": "1",
+          "semanticHash": "sha256:31afe66bee0d81b150fb94f750b9b554524488680288d71df673b44210957c0f"
+        }
+      },
+      "finding": "SUPPORTED_ADD_EVIDENCE",
+      "reason": "原段支持98组叶领观测及管理差异；热量模型命题另加摘要。品种与管理很少跨地重复，不能作因果外推。",
+      "proposedAssertion": "Analysis used 98 US Corn Belt datasets of collared leaf observations (2005–2015) to examine leaf appearance versus growing degree days; it does not establish cultivar maturity requirements.",
+      "proposedBoundedUse": "仅识别物候输入及模型选择条件",
+      "prohibitedExtrapolation": "不得将叶片出现速率当成熟期或荷兰热量阈值",
+      "remaining": "cultivar, stage convention, temperature algorithm and local validation; full maturity requirements remain unknown",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Iowa, Illinois, Nebraska, North Dakota",
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.stage_convention",
+          "valueCandidate": "collared leaf V/R",
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.dataset_count",
+          "valueCandidate": 98,
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.observation_interval",
+          "valueCandidate": "3–7 days",
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.thermal_variable",
+          "valueCandidate": "growing degree days",
+          "paragraph_sha256": "dfafd4c3483ee9dde669c2b455778dd8cf7df04083193a65e5e086ec6e2b916b"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C03",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c03.a2cb0a35d0b06c551abaaf08",
+          "version": "1",
+          "semanticHash": "sha256:57e75a7ddabe486956e7495f3fb19f68adf19c8950537af4e5eb7bd426ce92e5"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c03.a2cb0a35d0b06c551abaaf08",
+          "version": "1",
+          "semanticHash": "sha256:7c037d59d147b150c6a181cc15c742f4644976a8ddfa1d7669abb098262892d7"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c03.a2cb0a35d0b06c551abaaf08",
+          "version": "1",
+          "semanticHash": "sha256:d0e7633da0ea15ce3f76c2b62fc1adbd8474740b9463b8a225f95218a406eae7"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c03.a2cb0a35d0b06c551abaaf08/claim/C03",
+          "version": "1",
+          "semanticHash": "sha256:fb2c02fc485f6f0f936c9de290c97f376a3e3b24e58682c893b76593b0f2f710"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c03.a2cb0a35d0b06c551abaaf08/source-context/C03",
+          "version": "1",
+          "semanticHash": "sha256:3655d91f37037d998312756c481bbf6e7d97f712deb8cff27fe60e17991ab2fb"
+        }
+      },
+      "finding": "MODIFY_CLAIM_AND_LOCATOR",
+      "reason": "原定位为背景文献陈述，补实际 Results；过表达试验不是品种光周期阈值。",
+      "proposedAssertion": "In the reported experiments, ZmCCT overexpression delayed maize flowering under long-day conditions.",
+      "proposedBoundedUse": "品种和光周期反应需区分",
+      "prohibitedExtrapolation": "不设荷兰日长阈值；不替代叶尖数研究",
+      "remaining": "Cultivar-specific field phenology, latitude, temperature, stage mapping and the earlier three-cultivar leaf-number claim remain unqualified.",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.genetic_treatment",
+          "valueCandidate": "ZmCCT overexpression",
+          "paragraph_sha256": "31adc91f23914b80b89a677b6205d90cb206978297643e730b595fde7eb64a96"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.photoperiod",
+          "valueCandidate": "long-day conditions",
+          "paragraph_sha256": "31adc91f23914b80b89a677b6205d90cb206978297643e730b595fde7eb64a96"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.endpoint",
+          "valueCandidate": "flowering time",
+          "paragraph_sha256": "31adc91f23914b80b89a677b6205d90cb206978297643e730b595fde7eb64a96"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C04",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c04.71eace8c7504e8dede1837de",
+          "version": "1",
+          "semanticHash": "sha256:90189e4d64f7da90b1a2aada7096b81951efbe49ed9a254379d2e149ae0e01b1"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c04.71eace8c7504e8dede1837de",
+          "version": "1",
+          "semanticHash": "sha256:dd8603083f1d2d56f302f1b1c67adcda74914e8e761b90fe513512e9626edca3"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c04.71eace8c7504e8dede1837de",
+          "version": "1",
+          "semanticHash": "sha256:69b39634c7042d241cf9bb5ac222b5b3fede773547966a14bbdc20bacc45effc"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c04.71eace8c7504e8dede1837de/claim/C04",
+          "version": "1",
+          "semanticHash": "sha256:ef5e75200867948d6c938b328c07f0226aabfb2195f135f8d243410e04ca084f"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c04.71eace8c7504e8dede1837de/source-context/C04",
+          "version": "1",
+          "semanticHash": "sha256:10aab84338d53e5d3026f460bad67bfdde1d290aa1c5a2f00922f16a0751561e"
+        }
+      },
+      "finding": "SUPPORTED_NARROW",
+      "reason": "摘要支持三因子受控处理；末句关于空气温度的判断不作为原文实验结果。",
+      "proposedAssertion": "The controlled maize emergence experiment varied minimum temperature, chilling duration and soil moisture expressed as percent field capacity.",
+      "proposedBoundedUse": "播前识别种床温湿及持续时间条件",
+      "prohibitedExtrapolation": "不设普适8–10°C播种规则或田间出苗概率",
+      "remaining": "seed-depth soil temperature, moisture basis, genotype, exposure duration; no universal sowing threshold",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.minimum_temperature_levels",
+          "valueCandidate": "0, 2, 4, 6, 8 °C",
+          "paragraph_sha256": "f17210d676b1820e06e2d5676dce3f0282a93d816d5d6a984aea3ebe5a1abfe2"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.soil_moisture_levels",
+          "valueCandidate": "60, 70, 80, 90 percent field capacity",
+          "paragraph_sha256": "f17210d676b1820e06e2d5676dce3f0282a93d816d5d6a984aea3ebe5a1abfe2"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.chilling_duration",
+          "valueCandidate": "2, 4, 6 hours",
+          "paragraph_sha256": "f17210d676b1820e06e2d5676dce3f0282a93d816d5d6a984aea3ebe5a1abfe2"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "controlled factorial experiment",
+          "paragraph_sha256": "f17210d676b1820e06e2d5676dce3f0282a93d816d5d6a984aea3ebe5a1abfe2"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C05",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c05.4cc80e31c1d7f9c08f962e5d",
+          "version": "1",
+          "semanticHash": "sha256:fed6630269d4c6262cbb8ebebc0e4938ffe0f4b4d577234798013e996ad6f89c"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c05.4cc80e31c1d7f9c08f962e5d",
+          "version": "1",
+          "semanticHash": "sha256:bf0bba019de312aff55f3d793d0b14eb7d04f7fb222a4e7ccbf8aab1e5284506"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c05.4cc80e31c1d7f9c08f962e5d",
+          "version": "1",
+          "semanticHash": "sha256:49a5a9401673b9e5c266bf3a8fcb81f8f53fcbde59a90914984ab5118c90ee42"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c05.4cc80e31c1d7f9c08f962e5d/claim/C05",
+          "version": "1",
+          "semanticHash": "sha256:6b861a16a0b83b182f45b5e40a42441b5c2af237ec416d10b4665340ef9f6dff"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c05.4cc80e31c1d7f9c08f962e5d/source-context/C05",
+          "version": "1",
+          "semanticHash": "sha256:6223c92b311fa59330c8b092f9025152a17d438a06ea2985af2e675066b1a222"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "综述明确低温伤害与持续时间和程度有关，涉及苗期和生殖期；不等同冻害阈值。",
+      "proposedAssertion": "Literature review reports that chilling injury varies with stress duration and severity and may occur during establishment or reproduction.",
+      "proposedBoundedUse": "定性提示低温暴露及阶段风险",
+      "prohibitedExtrapolation": "不建立致死温度、霜冻概率或产量损失",
+      "remaining": "stage, canopy temperature, exposure duration, genotype; no lethal frost threshold or maturity probability",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.stages",
+          "valueCandidate": "early seedling and reproductive",
+          "paragraph_sha256": "ee19920cfaef1828275fe3ee615b16ebdd40e4cc0294fa54c7c1f12a630cc4e6"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.stress",
+          "valueCandidate": "chilling or low temperature",
+          "paragraph_sha256": "ee19920cfaef1828275fe3ee615b16ebdd40e4cc0294fa54c7c1f12a630cc4e6"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.evidence_type",
+          "valueCandidate": "literature review",
+          "paragraph_sha256": "ee19920cfaef1828275fe3ee615b16ebdd40e4cc0294fa54c7c1f12a630cc4e6"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C06",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c06.ddf4224e2674207a9ee31b52",
+          "version": "1",
+          "semanticHash": "sha256:e5a5720f31c2b0aadca0172a0805c90de00243f6fd1308be51f3afeeda9aa8fd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c06.ddf4224e2674207a9ee31b52",
+          "version": "1",
+          "semanticHash": "sha256:a2d4a27c6cff2e7c8a28834597596c2491e2a53e34deae85abbd7dd82bdf352f"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c06.ddf4224e2674207a9ee31b52",
+          "version": "1",
+          "semanticHash": "sha256:71613c4d6ede2eb01af3018a3c946919ad3453332b27ac0b43b2edc75b27e5b9"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c06.ddf4224e2674207a9ee31b52/claim/C06",
+          "version": "1",
+          "semanticHash": "sha256:74d63dfc0ed0af040fa82ca3eed7f4f5cac6ffa28e2b2f52917718c1089ac480"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c06.ddf4224e2674207a9ee31b52/source-context/C06",
+          "version": "1",
+          "semanticHash": "sha256:bb83ec49fbd90d10e9d60f045531425397848f4afdeb74426509d408f0edf150"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "土柱试验确有三种压实与两种水分处理；不支持现场有效根深。",
+      "proposedAssertion": "Column experiment manipulated soil compaction and water supply jointly to evaluate rooting and early development.",
+      "proposedBoundedUse": "识别土壤结构与水分交互风险",
+      "prohibitedExtrapolation": "不建立实际有效根深或根区储水参数",
+      "remaining": "soil texture, bulk density, penetration resistance, depth, water content; no effective root-depth value",
+      "dimensions": [
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "column experiment",
+          "paragraph_sha256": "dbb1535351036b499e242103038aaed31670a095f84a20e09c0f6b226cbde5de"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.compaction_levels",
+          "valueCandidate": "low, moderate, severe",
+          "paragraph_sha256": "dbb1535351036b499e242103038aaed31670a095f84a20e09c0f6b226cbde5de"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.water_regime",
+          "valueCandidate": "well-watered and drought",
+          "paragraph_sha256": "dbb1535351036b499e242103038aaed31670a095f84a20e09c0f6b226cbde5de"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.root_traits",
+          "valueCandidate": "root length, volume, surface area, average diameter",
+          "paragraph_sha256": "dbb1535351036b499e242103038aaed31670a095f84a20e09c0f6b226cbde5de"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C07",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c07.9321769df77665584a7556b8",
+          "version": "1",
+          "semanticHash": "sha256:6757eda86417a5820d8dd9c61ab72e5cb36514aa5ef1cb82136699adea39f92e"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c07.9321769df77665584a7556b8",
+          "version": "1",
+          "semanticHash": "sha256:8e090afce0dccedd6acc231a0e1675e9088f9c880078e8efe0249bfa3b686556"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c07.9321769df77665584a7556b8",
+          "version": "1",
+          "semanticHash": "sha256:5ccc8d4c9e8a240f7418c398a504bf81c7e1cc64a1dd2ce0275b7321187872b8"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c07.9321769df77665584a7556b8/claim/C07",
+          "version": "1",
+          "semanticHash": "sha256:b8ab6937c125d9c26ae6098be13fa8e9e0f1ede0c10dfeea9657ddc37def1583"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c07.9321769df77665584a7556b8/source-context/C07",
+          "version": "1",
+          "semanticHash": "sha256:148db202423c4dbc17c3e7dae9f8be81478fd056d4f4d87872e42fdda7e0c9ff"
+        }
+      },
+      "finding": "SUPPORTED_NARROW",
+      "reason": "结果段确认为12 t/ha有机肥与3 t/ha石灰组合较对照pH提高0.8；不转成处方或通用阈值。",
+      "proposedAssertion": "In the cited acidic-soil experiment, combined application of 12 t/ha manure and 3 t/ha lime raised soil pH by 0.8 units versus the control.",
+      "proposedBoundedUse": "酸性土壤响应需与处理和土壤背景绑定",
+      "prohibitedExtrapolation": "不推导荷兰适宜pH、石灰用量或pH方法转换",
+      "remaining": "pH assay, sampling depth, exchangeable acidity, texture, fertility, local calibration; no pH method conversion or target-field rate.",
+      "dimensions": [
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.manure_rate",
+          "valueCandidate": 12,
+          "paragraph_sha256": "4f3c0cc04b6043c6c58d869150c462a675d9ead5989dc3626ce1d2ce16d00e4c",
+          "unitCandidate": "t/ha"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.lime_rate",
+          "valueCandidate": 3,
+          "paragraph_sha256": "4f3c0cc04b6043c6c58d869150c462a675d9ead5989dc3626ce1d2ce16d00e4c",
+          "unitCandidate": "t/ha"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.ph_change",
+          "valueCandidate": 0.8,
+          "paragraph_sha256": "4f3c0cc04b6043c6c58d869150c462a675d9ead5989dc3626ce1d2ce16d00e4c",
+          "unitCandidate": "pH unit"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.comparator",
+          "valueCandidate": "control",
+          "paragraph_sha256": "4f3c0cc04b6043c6c58d869150c462a675d9ead5989dc3626ce1d2ce16d00e4c"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C08",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.c08.0c8d4c4d513598364f48272a",
+          "version": "1",
+          "semanticHash": "sha256:ce7bbda29c89571bd58d5239b8b81066a3d43a45f7a94c0c48263f44404452a2"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.c08.0c8d4c4d513598364f48272a",
+          "version": "1",
+          "semanticHash": "sha256:475c3965a3a8730163c06f246ee6833ff584dfa2da756942019321422ec77201"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.c08.0c8d4c4d513598364f48272a",
+          "version": "1",
+          "semanticHash": "sha256:c07c32e03b9f1a73dbe77c7ca186c9418f2620762dda1c27cd005315771fd5c2"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.c08.0c8d4c4d513598364f48272a/claim/C08",
+          "version": "1",
+          "semanticHash": "sha256:77e9b76dc9af747b54ace7c9b5c73d246b293878901b0ba67dad7f82a13a49e4"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.c08.0c8d4c4d513598364f48272a/source-context/C08",
+          "version": "1",
+          "semanticHash": "sha256:a5589254f871992701f0bf841c5db75237ab3abd9cd9e38915686cb6b964e3ac"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "原始摘要支持三年遮雨、四阶段停止灌溉及不同籽粒效应；不推导水量。",
+      "proposedAssertion": "Three-year rain-shelter experiment compared withholding irrigation at distinct vegetative and reproductive stages; the timing altered kernel development.",
+      "proposedBoundedUse": "提示分阶段水分风险评价",
+      "prohibitedExtrapolation": "不推导灌溉量、时点、目标产量",
+      "remaining": "stage, root-zone water status, stress intensity/duration, hybrid; no irrigation dose or field yield prediction",
+      "dimensions": [
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "three-year rain-shelter experiment",
+          "paragraph_sha256": "228e16001b0122a41e0c159ccd65ef704176efde0b9ff27fd366ffd62218c51c"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.water_deficit_stages",
+          "valueCandidate": "V6–8; V9–12; V13–T; R1–2",
+          "paragraph_sha256": "228e16001b0122a41e0c159ccd65ef704176efde0b9ff27fd366ffd62218c51c"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.endpoints",
+          "valueCandidate": "kernel weight and kernel number",
+          "paragraph_sha256": "228e16001b0122a41e0c159ccd65ef704176efde0b9ff27fd366ffd62218c51c"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C09",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:1aceb3c2d39e0952feea0e52665e29f80389839c9b6d5500fcaae4d8ca976743"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:b48787d18778bc7a324677dca75b16e011cc7b999b0a7e7e56ab780a0e61a58e"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.supplemental-compilation.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:ea3c4e1b0d73855c931da6ebb6be3e3f3bbe4c11ba929f9bc3f2d42f993056a7"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.supplemental-compilation.corn-laidig-2025-01/claim/C09",
+          "version": "1",
+          "semanticHash": "sha256:2835304e01a4b0ad64d0cf3df6951ead77a023d77c03eb2461572c8fec926a84"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.supplemental-compilation.corn-laidig-2025-01/source-context/C09",
+          "version": "1",
+          "semanticHash": "sha256:f902614f637490b47c22a155fac804905c630fd04fdfba7666df56c48669447d"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "试验点按德国典型种植区及熟期气候要求选取；荷兰转移为工程限制，不是论文测试结论。",
+      "proposedAssertion": "German maize trial sites were selected in typical growing regions according to maturity-group climatic requirements.",
+      "proposedBoundedUse": "识别地域转移条件",
+      "prohibitedExtrapolation": "不将德国试验域等同荷兰目标田",
+      "remaining": "Local field transfer and maturity-specific applicability not established.",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Germany",
+          "paragraph_sha256": "95ed7d84ca34e24f6f1ae276c9838a61d276c53b1b0e3b4e4ea83c1a49e4850f"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.sampling_domain",
+          "valueCandidate": "typical growing regions according to maturity group",
+          "paragraph_sha256": "95ed7d84ca34e24f6f1ae276c9838a61d276c53b1b0e3b4e4ea83c1a49e4850f"
+        },
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.utilization",
+          "valueCandidate": "grain and forage maize",
+          "paragraph_sha256": "95ed7d84ca34e24f6f1ae276c9838a61d276c53b1b0e3b4e4ea83c1a49e4850f"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "C10",
+      "crop": "MAIZE",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:1aceb3c2d39e0952feea0e52665e29f80389839c9b6d5500fcaae4d8ca976743"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:b48787d18778bc7a324677dca75b16e011cc7b999b0a7e7e56ab780a0e61a58e"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01",
+          "version": "1",
+          "semanticHash": "sha256:bd9587979a63692fe22dae4585709fcb35e21a145939acb211f2f0b7d446f212"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01/claim/C10",
+          "version": "1",
+          "semanticHash": "sha256:a9c3584a1d14329ca8178dd909b603b2b7e9bda51ff198e938f810bc0188b751"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.compilation.corn-laidig-2025-01/source-context/C10",
+          "version": "1",
+          "semanticHash": "sha256:8c248d1c697d563f2bed5dcb02d3ddf13277b18cf7058e25041739a944e93648"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "摘要直接支持两个不同端点的1987–2023全国差距趋势；非实际田块收益。",
+      "proposedAssertion": "Grain trial-to-farm yield gap fell from 30.1% to 22.6%; forage dry-matter gap increased from 15.1% to 32.1%.",
+      "proposedBoundedUse": "区分试验产量和实际经营产量端点",
+      "prohibitedExtrapolation": "不推导田块产量、利润或跨作物排名",
+      "remaining": "grain vs forage endpoint; regional aggregates; economics",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Germany",
+          "paragraph_sha256": "2ad9b037d708a6fcc12acb70b7c7a37090a3b32bf1bbd39a39bb47d2f87ba969"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.period",
+          "valueCandidate": "1987–2023",
+          "paragraph_sha256": "2ad9b037d708a6fcc12acb70b7c7a37090a3b32bf1bbd39a39bb47d2f87ba969"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.comparator",
+          "valueCandidate": "variety trials versus national on-farm yields",
+          "paragraph_sha256": "2ad9b037d708a6fcc12acb70b7c7a37090a3b32bf1bbd39a39bb47d2f87ba969"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.yield_endpoints",
+          "valueCandidate": "grain yield and forage dry-matter yield",
+          "paragraph_sha256": "2ad9b037d708a6fcc12acb70b7c7a37090a3b32bf1bbd39a39bb47d2f87ba969"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S01",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:99d64eccd1892b2473e9009727a5c7554c51883589e3719d930550731d46dc65"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/claim/S01",
+          "version": "1",
+          "semanticHash": "sha256:083d405dca683420957fbb8a3218d23782a6b7fcfff1dd0c5a17d85a77f1ff75"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/source-context/S01",
+          "version": "1",
+          "semanticHash": "sha256:39be8dd4f2114f607f7f5a9cb9c8cd85ad4b6a20ddcfdbc682136ed6412036dd"
+        }
+      },
+      "finding": "SUPPORTED_NARROW",
+      "reason": "同熟期组可分属不同热量统计组；只限试验品种及播期，不是比利时早熟分数。",
+      "proposedAssertion": "In EXP2, two cultivars in the same maturity group could fall in different statistical groups for cumulative thermal time to complete the cycle.",
+      "proposedBoundedUse": "要求独立品种与熟期信息",
+      "prohibitedExtrapolation": "不等同Belgian早熟评分或当地品种选择",
+      "remaining": "Belgian early-maturity scores and cultivar-specific local validation not established.",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.cultivar_count",
+          "valueCandidate": 10,
+          "paragraph_sha256": "e74b765836591bbe19fa8a0bc8c6ed71a7a035c09cd215b18a696c6c4df2d776"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.thermal_time_endpoint",
+          "valueCandidate": "cumulative thermal time to R7",
+          "paragraph_sha256": "e74b765836591bbe19fa8a0bc8c6ed71a7a035c09cd215b18a696c6c4df2d776"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.factor",
+          "valueCandidate": "planting date and cultivar",
+          "paragraph_sha256": "e74b765836591bbe19fa8a0bc8c6ed71a7a035c09cd215b18a696c6c4df2d776"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S02",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:d74575ed6c649f0399e24a8030227d892428f40f33929d83bdfc539062c51ecd"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01/claim/S02",
+          "version": "1",
+          "semanticHash": "sha256:5e211b8efbf77c70fa63919d9baea3c750b77cc539808aec9d9e60d47fd40192"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01/source-context/S02",
+          "version": "1",
+          "semanticHash": "sha256:7e775ef9a3ad9c5f2c8faba8679265127d1d8fe73f1eb6bc90ec9a3ef8d37802"
+        }
+      },
+      "finding": "MODIFY_CLAIM_AND_ENDPOINT",
+      "reason": "同篇讨论一处称VE–R7，另一处称VC–R7并报告75点比较。5.61天不能无条件绑定统一阶段口径。",
+      "proposedAssertion": "The authors report RMSE 5.61 days for cycle-duration evaluation; the discussion labels the interval VE–R7 in one paragraph and VC–R7 in another. The stage definition must be reconciled before numeric reuse.",
+      "proposedBoundedUse": "仅作为该模型和验证域的误差证据",
+      "prohibitedExtrapolation": "不作目标田不确定性；区分VE与VC",
+      "remaining": "stage-specific VC/R1/R5/R7 parameters and VE/VC distinction remain uncompiled",
+      "dimensions": [
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.reported_rmse",
+          "valueCandidate": 5.61,
+          "paragraph_sha256": "f6a75b696b99c7c5246413f531e0f343e0dd59d200bdf66d18db67739d185a62",
+          "unitCandidate": "day"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.interval_first_report",
+          "valueCandidate": "VE–R7",
+          "paragraph_sha256": "f6a75b696b99c7c5246413f531e0f343e0dd59d200bdf66d18db67739d185a62"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.interval_second_report",
+          "valueCandidate": "VC–R7",
+          "paragraph_sha256": "cd3d84f97df9a3aa8d4bb276eb3fa5a6ae7ef19f752f5981d1d094a9a1fb4fb4"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.field_comparison_count",
+          "valueCandidate": 75,
+          "paragraph_sha256": "cd3d84f97df9a3aa8d4bb276eb3fa5a6ae7ef19f752f5981d1d094a9a1fb4fb4"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S03",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:d74575ed6c649f0399e24a8030227d892428f40f33929d83bdfc539062c51ecd"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01/claim/S03",
+          "version": "1",
+          "semanticHash": "sha256:0462f054ec5dc17dfffa56b8166540ed246042e496ae166402d73fad0ec28f36"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.compilation.soy-schoving-2020-01/source-context/S03",
+          "version": "1",
+          "semanticHash": "sha256:4b73742ad1ff85f9b96544cf8ad93d930bc9d1c08e4836a8e968ff6eac1224f9"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "摘要支持10个熟期000–II品种及光周期敏感系数差异；阈值按熟期组固定，不能直接作为目标品种阈值。",
+      "proposedAssertion": "For ten tested European soybean cultivars (MG 000 to II), the fitted photoperiod sensitivity coefficient varied among cultivars while optimal and critical photoperiods were fixed by maturity group.",
+      "proposedBoundedUse": "要求品种、日长与温度上下文",
+      "prohibitedExtrapolation": "不设统一14h阈值或固定生育天数",
+      "remaining": "cultivar, latitude, photoperiod, sowing date; no fixed 14h",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.cultivar_count",
+          "valueCandidate": 10,
+          "paragraph_sha256": "2f8e09c4d8393ea1de438622c630c0e905fd84cff870a1843005f217cf0fa55d"
+        },
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.maturity_groups",
+          "valueCandidate": "000 to II",
+          "paragraph_sha256": "2f8e09c4d8393ea1de438622c630c0e905fd84cff870a1843005f217cf0fa55d"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.photoperiod_parameter",
+          "valueCandidate": "cultivar sensitivity coefficient; Popt and Pcrt fixed by maturity group",
+          "paragraph_sha256": "2f8e09c4d8393ea1de438622c630c0e905fd84cff870a1843005f217cf0fa55d"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S04",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:99d64eccd1892b2473e9009727a5c7554c51883589e3719d930550731d46dc65"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/claim/S04",
+          "version": "1",
+          "semanticHash": "sha256:fb55468972168d0db33450ccb750b52f9cc530ac71fc2c673b62313310c0e09c"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/source-context/S04",
+          "version": "1",
+          "semanticHash": "sha256:906a808b6a449aa78e595ce17010220a8b7065092f11cf8c01273a558031b47c"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "EXP1采用培养皿、湿滤纸及十一温度；发芽定义胚根至少3 mm，并非田间出苗。",
+      "proposedAssertion": "EXP1 tested ten soybean cultivars at eleven temperatures (3–43 °C) using moist filter paper; germination was defined by radicle length of at least 3 mm.",
+      "proposedBoundedUse": "区分实验发芽与田间出苗",
+      "prohibitedExtrapolation": "不把受控温度当播种建议",
+      "remaining": "Field sowing, seedbed moisture and seed-lot transfer remain unknown.",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.cultivar_count",
+          "valueCandidate": 10,
+          "paragraph_sha256": "e90a9d0ecdaf87e9fe50a727f58183fbd10572737228c75c4f5290432194f59e"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.temperature_levels",
+          "valueCandidate": "3, 6.5, 10, 15, 20, 25, 30, 35, 37.5, 40, 43 °C",
+          "paragraph_sha256": "e90a9d0ecdaf87e9fe50a727f58183fbd10572737228c75c4f5290432194f59e"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "incubator / cold chamber; moist filter paper",
+          "paragraph_sha256": "e90a9d0ecdaf87e9fe50a727f58183fbd10572737228c75c4f5290432194f59e"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.germination_radicle_minimum",
+          "valueCandidate": 3,
+          "paragraph_sha256": "e90a9d0ecdaf87e9fe50a727f58183fbd10572737228c75c4f5290432194f59e",
+          "unitCandidate": "mm"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S05",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:99d64eccd1892b2473e9009727a5c7554c51883589e3719d930550731d46dc65"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/claim/S05",
+          "version": "1",
+          "semanticHash": "sha256:5c4825ab3596be66a299fec3c57807a020d5e6349d1de473b23505e8f2284a89"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/source-context/S05",
+          "version": "1",
+          "semanticHash": "sha256:d397073b9f064533ca51d41a0ce3ad1ad3a85446064d391e2cd05c4b56b0abc3"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "EXP2第一及第六播期因低温损伤被排除；不推导霜冻阈值。",
+      "proposedAssertion": "Early and late EXP2 planting treatments suffered cold damage and were excluded from analysis.",
+      "proposedBoundedUse": "识别实验选择偏差与冷害边界",
+      "prohibitedExtrapolation": "不设霜冻阈值或当地霜冻概率",
+      "remaining": "No frost threshold or target-field frost exposure probability established.",
+      "dimensions": [
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "outdoor pot platform",
+          "paragraph_sha256": "9d8d094e135b49c8ecd688daa5820db69f2232b6fcb99c102f2156e3cc882b21"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.excluded_dates",
+          "valueCandidate": "2017-03-17 and 2017-09-01",
+          "paragraph_sha256": "9d8d094e135b49c8ecd688daa5820db69f2232b6fcb99c102f2156e3cc882b21"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.exclusion_reason",
+          "valueCandidate": "damaging cold stress",
+          "paragraph_sha256": "9d8d094e135b49c8ecd688daa5820db69f2232b6fcb99c102f2156e3cc882b21"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S06",
+      "status": "HOLD_SOURCE_RIGHTS",
+      "nativeRefs": null,
+      "formalAuthority": false,
+      "reason": "原研究CC BY-NC-ND 4.0；商业项目使用权限未建立"
+    },
+    {
+      "id": "S07",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.s07.54d8800f7bf12b85a4b1d705",
+          "version": "1",
+          "semanticHash": "sha256:5ffe74edbea46cd22d0e283e07b94f7e47ff5974bcfe8f9469f692f03efb0d6f"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.s07.54d8800f7bf12b85a4b1d705",
+          "version": "1",
+          "semanticHash": "sha256:bb557352ceddaf43e8d90d886e4957fcbf2b3538c165b1e4ed38993207949dea"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.s07.54d8800f7bf12b85a4b1d705",
+          "version": "1",
+          "semanticHash": "sha256:6916e54d5de940e1f31f4d5e1f48265121dbd6b4811bb3d518b0faf8a5fe1b41"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.s07.54d8800f7bf12b85a4b1d705/claim/S07",
+          "version": "1",
+          "semanticHash": "sha256:ab3ab2aa66006734c51083494659e5f5ae3fe65b360acbb1e3a394833884eebb"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.s07.54d8800f7bf12b85a4b1d705/source-context/S07",
+          "version": "1",
+          "semanticHash": "sha256:75057a035dfa0c621c5c8487c1e7378ba1f6f8cc070238c77dac5752b48ac699"
+        }
+      },
+      "finding": "SUPPORTED_ADD_EVIDENCE",
+      "reason": "原定位仅报告pH(H2O) 4.5；摘要另外证实15基因型、石灰/不施石灰与三重复。两段应共同绑定。",
+      "proposedAssertion": "The Mettu field experiment compared fifteen soybean genotypes under limed and unlimed treatments; initial soil pH(H2O) was 4.5.",
+      "proposedBoundedUse": "提示土壤化学与品种共同影响",
+      "prohibitedExtrapolation": "不推导荷兰最适pH或石灰用量",
+      "remaining": "assay method, depth, phosphorus, exchangeable acidity, nodulation and cultivar; no Dutch optimum pH",
+      "dimensions": [
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.initial_ph_water",
+          "valueCandidate": 4.5,
+          "paragraph_sha256": "d45829dc110ede54a077426f5a8442c419bcf36bca150a387b34da10ad8eceb0",
+          "unitCandidate": "pH unit"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.exchangeable_acidity",
+          "valueCandidate": 2.82,
+          "paragraph_sha256": "d45829dc110ede54a077426f5a8442c419bcf36bca150a387b34da10ad8eceb0",
+          "unitCandidate": "cmol/kg soil"
+        },
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.genotype_count",
+          "valueCandidate": 15,
+          "paragraph_sha256": "bb9430187eb3f45223451d2c9f2be2ff15a7a5dfccf50bffc63eab81324d0372"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.lime_treatments",
+          "valueCandidate": "limed and unlimed",
+          "paragraph_sha256": "bb9430187eb3f45223451d2c9f2be2ff15a7a5dfccf50bffc63eab81324d0372"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.design",
+          "valueCandidate": "split plot, three replicates",
+          "paragraph_sha256": "bb9430187eb3f45223451d2c9f2be2ff15a7a5dfccf50bffc63eab81324d0372"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S08",
+      "status": "HOLD_SOURCE_RIGHTS",
+      "nativeRefs": null,
+      "formalAuthority": false,
+      "reason": "Frontiers文章权利链接明确CC BY 4.0，JATS当前未通过精确许可门"
+    },
+    {
+      "id": "S09",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.source.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:f7cb2d0e4101bfbc0e80dd20f0cbf6e05df40cf0f84385ad6e9835d9f02987bd"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.artifact.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:0859c79325e83a5ddf6f5670d34ba434346ecde2365e12159816dc2eda9f7c3d"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01",
+          "version": "1",
+          "semanticHash": "sha256:99d64eccd1892b2473e9009727a5c7554c51883589e3719d930550731d46dc65"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/claim/S09",
+          "version": "1",
+          "semanticHash": "sha256:5317422be42225b283a191c01c4bba3c73582e40fd729bbbf1269bc445f48e61"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.supplemental-compilation.soy-schoving-2020-01/source-context/S09",
+          "version": "1",
+          "semanticHash": "sha256:ad671f281270c81a233eaafd1957f661ac168a112a5f160099ace12fa1d5f6a4"
+        }
+      },
+      "finding": "SUPPORTED_BOUNDED",
+      "reason": "原段支持Toulouse四年八试验、最优灌溉65–161mm及50%植株阶段定义；不作为荷兰雨养证据。",
+      "proposedAssertion": "EXP3 field validation was conducted in the Toulouse region under optimal irrigation, not in rainfed Dutch fields.",
+      "proposedBoundedUse": "地域和水分支持域识别",
+      "prohibitedExtrapolation": "不外推荷兰雨养适用性或比利时试验",
+      "remaining": "Belgian trials and Dutch field transfer remain unresolved.",
+      "dimensions": [
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Toulouse region, France (43°N 1°E)",
+          "paragraph_sha256": "51ff1a1c0ddde4122bc431db8f13c71956bfaf5f932893f5fcf4d3abcd0c0f24"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.field_experiment_count",
+          "valueCandidate": 8,
+          "paragraph_sha256": "51ff1a1c0ddde4122bc431db8f13c71956bfaf5f932893f5fcf4d3abcd0c0f24"
+        },
+        {
+          "family": "MANAGEMENT",
+          "semanticHint": "study.irrigation_amount",
+          "valueCandidate": "65–161 mm",
+          "paragraph_sha256": "51ff1a1c0ddde4122bc431db8f13c71956bfaf5f932893f5fcf4d3abcd0c0f24"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.stage_definition",
+          "valueCandidate": "VE, R1, R5, R7 at 50% plants",
+          "paragraph_sha256": "51ff1a1c0ddde4122bc431db8f13c71956bfaf5f932893f5fcf4d3abcd0c0f24"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    },
+    {
+      "id": "S10",
+      "crop": "SOYBEAN",
+      "predecessorRefs": {
+        "sourceRef": {
+          "kind": "Source",
+          "logicalId": "review.t11.alternative.source.s10.ce875b234f8a4e1bdeba6936",
+          "version": "1",
+          "semanticHash": "sha256:78b0525682e5924ab9afc98707175dda0f036999844bd38125bacd72a7755479"
+        },
+        "sourceArtifactRef": {
+          "kind": "SourceArtifact",
+          "logicalId": "review.t11.alternative.artifact.s10.ce875b234f8a4e1bdeba6936",
+          "version": "1",
+          "semanticHash": "sha256:6a0532cb6c3ea77358a71669cbe8594f40faaecd3f9f7c056bf48defbcb0cbe7"
+        },
+        "compilationResultRef": {
+          "kind": "ScientificCompilationResult",
+          "logicalId": "review.t11.alternative.compilation.s10.ce875b234f8a4e1bdeba6936",
+          "version": "1",
+          "semanticHash": "sha256:5c7fd740ed0849458f24733dc1d714647a4a8c840a54525ef6f490fc973b9ccd"
+        },
+        "claimCandidateRef": {
+          "kind": "ClaimCandidate",
+          "logicalId": "review.t11.alternative.compilation.s10.ce875b234f8a4e1bdeba6936/claim/S10",
+          "version": "1",
+          "semanticHash": "sha256:8857920cb7b8a139e7426de1c42f32f56f95f2e35f68b547f71205a5128c2bef"
+        },
+        "sourceContextCandidateRef": {
+          "kind": "SourceContextCandidate",
+          "logicalId": "review.t11.alternative.compilation.s10.ce875b234f8a4e1bdeba6936/source-context/S10",
+          "version": "1",
+          "semanticHash": "sha256:9643ed4579300aa70310e479c60a2e28bef8c4ba1543b1ed5d9bcca01bed0435"
+        }
+      },
+      "finding": "SUPPORTED_ADD_EVIDENCE",
+      "reason": "试验方法段支持50个豆腐品质基因型及七有效地点；结果段另支持籽粒产量与蛋白指标；两个地点未成熟。",
+      "proposedAssertion": "The 2021 German field trials evaluated 50 tofu-quality genotypes at seven reporting sites; two additional sites lacked mature crop data. Seed yield and protein content were reported separately.",
+      "proposedBoundedUse": "区分产量、品质及区域适应性",
+      "prohibitedExtrapolation": "不建立当地排名、市场收益或利润",
+      "remaining": "actual farm yield, market outlet, quality, costs, cultivar and multi-year validation; no Belgian ranking or profit forecast",
+      "dimensions": [
+        {
+          "family": "BIOLOGICAL",
+          "semanticHint": "study.genotype_count",
+          "valueCandidate": 50,
+          "paragraph_sha256": "df1f91916f76f092501596fe5e84c3d442c25fa46d24b6c4386e08d5633c389c"
+        },
+        {
+          "family": "ENVIRONMENTAL",
+          "semanticHint": "study.region",
+          "valueCandidate": "Germany",
+          "paragraph_sha256": "df1f91916f76f092501596fe5e84c3d442c25fa46d24b6c4386e08d5633c389c"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.reporting_site_count",
+          "valueCandidate": 7,
+          "paragraph_sha256": "df1f91916f76f092501596fe5e84c3d442c25fa46d24b6c4386e08d5633c389c"
+        },
+        {
+          "family": "OPERATIONAL",
+          "semanticHint": "study.nonreporting_sites",
+          "valueCandidate": "Beckum and Kiel",
+          "paragraph_sha256": "df1f91916f76f092501596fe5e84c3d442c25fa46d24b6c4386e08d5633c389c"
+        },
+        {
+          "family": "MEASUREMENT",
+          "semanticHint": "study.endpoints",
+          "valueCandidate": "seed yield and protein content",
+          "paragraph_sha256": "94996029d461f2fe84846b43dc1fae2e70d6a684de838f97f1409d60e211dfcc"
+        }
+      ],
+      "k03Disposition": null,
+      "k04Disposition": null,
+      "formalAuthority": false
+    }
+  ]
+}
