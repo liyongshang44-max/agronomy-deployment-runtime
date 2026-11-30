@@ -1,0 +1,33 @@
+name: T11 candidate Ledger owner authority provisioning
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-scientific-review/candidate-authority-provisioning.json'
+      - 'acceptance/t11-scientific-review/provision-candidate-authority.mjs'
+      - '.github/workflows/t11-candidate-authority.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate-authority:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46371990321
+          name: t11-unsigned-k03-k04-review
+          path: ${{ runner.temp }}/t11-unsigned
+      - run: node acceptance/t11-scientific-review/provision-candidate-authority.mjs "$RUNNER_TEMP/t11-unsigned" "$RUNNER_TEMP/t11-authorized"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-candidate-ledger-authority
+          path: ${{ runner.temp }}/t11-authorized
+          if-no-files-found: error
