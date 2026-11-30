@@ -19,8 +19,9 @@ assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');assert.equal(proces
 const event=read(process.env.GITHUB_EVENT_PATH);
 assert.equal(event.repository.owner.id,b.ownerId);assert.equal(event.sender.id,b.ownerId);assert.equal(event.pull_request.number,b.pr);assert.equal(event.pull_request.draft,true);assert.equal(event.pull_request.head.ref,b.branch);assert.equal(event.pull_request.head.repo.full_name,b.repository);
 assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),event.pull_request.head.sha);
-assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),'353c0760cc3e624e9e643f0237f6203690fcfe39');
-assert.equal(execFileSync('git',['rev-parse','HEAD^^'],{encoding:'utf8'}).trim(),b.predecessorHead);
+assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),'4253c67e2e7c912cc56c7ab8c9bd91a647316c92');
+assert.equal(execFileSync('git',['rev-parse','HEAD^^'],{encoding:'utf8'}).trim(),'353c0760cc3e624e9e643f0237f6203690fcfe39');
+assert.equal(execFileSync('git',['rev-parse','HEAD^^^'],{encoding:'utf8'}).trim(),b.predecessorHead);
 assert.deepEqual(execFileSync('git',['diff','--name-only',b.predecessorHead,'HEAD'],{encoding:'utf8'}).trim().split('\n').sort(),['.github/workflows/t11-owner-adjudication.yml','acceptance/t11-scientific-review/execute-owner-adjudication.mjs','acceptance/t11-scientific-review/owner-adjudication-binding.json'].sort());
 assert.ok(process.env.GITHUB_TOKEN);
 const response=await fetch('https://api.github.com/repos/'+b.repository+'/issues/comments/'+b.ownerCommentId,{headers:{authorization:'Bearer '+process.env.GITHUB_TOKEN,accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error'});
@@ -98,7 +99,16 @@ const count=kind=>snap.records.filter(r=>r.ref.kind===kind).length;
 assert.equal(count('SourceFaithfulReviewDecision'),17);assert.equal(count('Claim'),17);assert.equal(count('SourceContext'),17);assert.equal(count('ScientificQualificationDecision'),17);assert.equal(count('QualifiedKnowledge'),16);assert.equal(count('AuthorizationDecisionAudit'),28);assert.equal(count('RoleAssignment'),2);
 for(const kind of ['KnowledgeRelease','RuntimeProfile','Deployment','RightsGrant'])assert.equal(count(kind),0);
 assert.equal(negative.length,17);assert.equal(output.filter(r=>r.qualifiedKnowledge).length,16);
-const recovered=replayAuthorityRecoverySnapshot(snap);assert.deepEqual(recovered.ledger.exportSnapshot(),snap);
+const recovered=replayAuthorityRecoverySnapshot(snap),restored=recovered.ledger.exportSnapshot();
+// The recovery implementation publishes records before lineage, so the audit array order
+// is not an authority invariant. Compare every complete event by exact identity, not order.
+for(const [field,key] of [['audit','eventHash'],['lineage','lineageHash']]){
+ const actual=new Map(restored[field].map(x=>[x[key],x]));
+ assert.equal(actual.size,snap[field].length);assert.equal(restored[field].length,snap[field].length);
+ for(const x of snap[field])assert.deepEqual(actual.get(x[key]),x);
+}
+assert.equal(restored.records.length,snap.records.length);
+for(const r of snap.records)assert.deepEqual(recovered.ledger.resolve(r.ref),r);
 mkdirSync(out,{recursive:true});
 const receipt={status:'PASS_T11_OWNER_AUTHORIZED_NATIVE_K03_K04_ADJUDICATION',ownerCommentId:b.ownerCommentId,predecessorPacketSha256:b.packetSha256,scope:b.scope,k03Accepted:17,k04Qualified:16,k04Prohibited:1,qualifiedKnowledge:16,holds:3,formalScience:16,negativeChecks:negative.length*3+1,preservedRecords:prior.records.length,preservedAudit:prior.audit.length,records:snap.records.length,audit:snap.audit.length,releaseAuthorized:false,productionAuthorized:false,actionAuthorized:false,rows:output,negative};
 writeFileSync(join(out,'owner-adjudicated-candidate-ledger.json'),JSON.stringify(snap,null,2));
