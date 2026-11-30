@@ -1,0 +1,31 @@
+{
+  "priorRun": 46355870625,
+  "priorArtifact": 15348601719,
+  "reason": "EXACT_CC_BY_4_NOT_ESTABLISHED",
+  "attempts": [
+    {
+      "id": "C03",
+      "crop": "MAIZE",
+      "pmcid": "PMC8493678",
+      "title": "ZmCCT regulates photoperiod-dependent flowering and response to stresses in maize",
+      "anchor": "ZmCCT is involved in the photoperiod response and delays maize flowering time",
+      "claim": "The study investigates ZmCCT-mediated photoperiod-dependent flowering in maize; the response to day length has a genetic basis and cannot be assumed uniform across cultivars.",
+      "domain": "Maize molecular and genetic experimental study; flowering response, not leaf-tip number",
+      "remaining": "Cultivar-specific field phenology, latitude, temperature, stage mapping and the earlier three-cultivar leaf-number claim remain unqualified.",
+      "proposedUse": "CROP_ESTABLISHMENT_APPLICABILITY",
+      "reviewScope": "PARTIAL_ALTERNATIVE_SOURCE_EVIDENCE_ONLY"
+    },
+    {
+      "id": "C07",
+      "crop": "MAIZE",
+      "pmcid": "PMC13657311",
+      "title": "Maize (zea mays l.) yield, and selected chemical properties of soils as influenced by lime and manure application in acid soils of Meket District, northeastern Ethiopia",
+      "anchor": "raised soil pH by 0.8 units over the control",
+      "claim": "In the Meket acidic-soil experiment, combined lime and manure treatment increased soil pH relative to the control; this is a treatment-specific response, not an optimum pH or transferable liming rate.",
+      "domain": "Meket District, northeastern Ethiopia; acidic soil, lime and manure treatment",
+      "remaining": "pH assay, sampling depth, exchangeable acidity, texture, fertility, local calibration; no pH method conversion or target-field rate.",
+      "proposedUse": "CROP_ESTABLISHMENT_APPLICABILITY",
+      "reviewScope": "PARTIAL_ALTERNATIVE_SOURCE_EVIDENCE_ONLY"
+    }
+  ]
+}
