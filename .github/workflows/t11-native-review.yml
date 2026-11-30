@@ -10,7 +10,7 @@ permissions:
 jobs:
   native-review-candidates:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,9 +25,12 @@ jobs:
           name: t11-crop-original-sources-and-receipts
           path: ${{ runner.temp }}/t11-original
       - run: python3 acceptance/t11-native-review/locate-retained.py "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-original/supplemental-locations.json"
+      - run: python3 acceptance/t11-native-review/acquire-remaining.py "$RUNNER_TEMP/t11-original/remaining"
       - run: node acceptance/t11-native-review/compile.mjs "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-review"
       - uses: actions/upload-artifact@v4
         with:
           name: t11-central-native-review-index
-          path: ${{ runner.temp }}/t11-review
+          path: |
+            ${{ runner.temp }}/t11-review
+            ${{ runner.temp }}/t11-original/remaining
           if-no-files-found: error
