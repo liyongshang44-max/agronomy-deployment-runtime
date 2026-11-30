@@ -8,11 +8,11 @@ import {KnowledgeReleaseService,releaseMemberResourceId} from '../../packages/kn
 import {RELEASE_TARGET,baseProfile,publishAuthorizedProfile,audit} from '../runtime-profile/fixture.mjs';
 import {baseDeployment,publishAuthorizedDeployment} from '../deployment/fixture.mjs';
 export const PURPOSE='CROP_ESTABLISHMENT_APPLICABILITY', DECISION='CROP_SELECTION';
-export function createDualCropTestWorld(label='t13',{environment,effectiveInterval,sitePredicate}={}){
+export function createDualCropTestWorld(label='t13',{environment,effectiveInterval,sitePredicate,sourceFixtureForMember}={}){
  const env=environment??createRetrievalEnvironment(label);
  const members=[];
  for(const [key,crop,extra] of [['corn','maize',[]],['soy','soybean',[]],['corn-missing','maize',[sitePredicate??{semanticId:'fixture.site.class',operator:'EQUALS',value:'TEST_ONLY_MATCH'}]]]){
-  const q=makeQualifiedKnowledge(env,{label:label+'-'+({corn:'a',soy:'b','corn-missing':'c'}[key]),assertion:'TEST_ONLY '+crop+' establishment condition; no agricultural recommendation.',crop,useTarget:{use:PURPOSE},semanticPreconditions:[{semanticId:'crop.code',operator:'EQUALS',value:crop},...extra]});
+  const q=makeQualifiedKnowledge(env,{label:label+'-'+({corn:'a',soy:'b','corn-missing':'c'}[key]),assertion:'TEST_ONLY '+crop+' establishment condition; no agricultural recommendation.',crop,sourceFixture:sourceFixtureForMember?.(label+'-'+key)??null,useTarget:{use:PURPOSE},semanticPreconditions:[{semanticId:'crop.code',operator:'EQUALS',value:crop},...extra]});
   const policy=publishKnowledgeGovernancePolicy({ledger:env.ledger,logicalId:'policy.t13.'+label+'.'+key,version:'1',resourceId:releaseMemberResourceId(q.knowledge.ref),ownership:q.knowledge.semanticPayload.ownership,visibilityPolicy:[{principalId:env.releaseManager.principalId}],qualificationScope:[{use:PURPOSE}],deploymentScope:[RELEASE_TARGET],audit:audit(env.releaseManager.principalId)});
   const d=authorizeKnowledgeRelease({principal:env.releaseManager,policy,roleAssignments:[env.releaseManagerRole],releaseTarget:RELEASE_TARGET});assert.equal(d.allowed,true);
   const auth=recordAuthorizationDecision({ledger:env.ledger,decision:d,audit:audit('iam-engine','SERVICE_ACCOUNT')});
