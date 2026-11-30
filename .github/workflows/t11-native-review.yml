@@ -32,11 +32,11 @@ jobs:
           name: t11-central-native-review-index
           path: ${{ runner.temp }}/t11-prior
       - run: python3 acceptance/t11-native-review/acquire-remaining.py "$RUNNER_TEMP/t11-original/remaining" "$RUNNER_TEMP/t11-prior"
-      - run: node acceptance/t11-native-review/compile.mjs "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-review"
+      - run: node acceptance/t11-native-review/compile.mjs "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-review" "$RUNNER_TEMP/t11-prior"
       - uses: actions/upload-artifact@v4
         with:
           name: t11-central-native-review-index
           path: |
             ${{ runner.temp }}/t11-review
-            ${{ runner.temp }}/t11-original/remaining
+            ${{ runner.temp }}/t11-original
           if-no-files-found: error
