@@ -1,0 +1,31 @@
+{
+  "predecessorHead": "497964761e4c22e826aa46c9e6ad5378f9c3c1fa",
+  "repository": "liyongshang44-max/agronomy-deployment-runtime",
+  "pr": 236,
+  "branch": "science/t11-native-review-candidates-20261130",
+  "ownerId": 246404874,
+  "ownerLogin": "liyongshang44-max",
+  "ownerCommentId": 7277327682,
+  "ownerComment": "T11_K06_BOUNDED_INTERNAL_RELEASE_AUTHORIZATION\nOwner's explicit instruction: 直接进入 K06 合法知识发布及 T13 真实科学消费，不再返回科学审核准备阶段。\nDelegated assistant execution; no claim of independent human review.\nExact prior HEAD 497964761e4c22e826aa46c9e6ad5378f9c3c1fa\nOwner-adjudicated Artifact 15372786520, Ledger SHA256 bcd27ded9d9c60ce7a23c404938626a370f0c1783e80ebd24716a2c82f7aeaa1.\nAuthorize exactly 16 existing QualifiedKnowledge members, subject to source-specific license verification and attribution; scope isolated-t11-review-workspace, program t13-real-science-internal, STAGING/SHADOW, ADVISORY, CROP_ESTABLISHMENT_APPLICABILITY, CROP_SELECTION. Authorize native release/profile/deployment and internal A07/A08 execution; no external customer evidence display, fulltext egress, redistribution, model training, production, or agricultural action. Preserve all previous decisions and three HOLD/prohibited boundaries. RightsPolicy owner is the internal license administrator, not copyright owner; no new license from GEOX. No source or scientific authority promotion.",
+  "authorizedAt": "2026-11-30T11:39:06Z",
+  "ledgerSha256": "bcd27ded9d9c60ce7a23c404938626a370f0c1783e80ebd24716a2c82f7aeaa1",
+  "receiptSha256": "ed2426291f5d5e31c3a107936bc0976c48c9bf1caee54291dcc1892dfb1ca785",
+  "sourceArtifactId": 15348868188,
+  "adjudicatedArtifactId": 15372786520,
+  "organizationId": "isolated-t11-review-workspace",
+  "programId": "t13-real-science-internal",
+  "purpose": "CROP_ESTABLISHMENT_APPLICABILITY",
+  "decisionType": "CROP_SELECTION",
+  "schovingLicenseEvidence": {
+    "doi": "10.3389/fpls.2019.01755",
+    "sourceSha256": "87b3cb21420f4d91678e9c4e512c36a864c8356e4ca35ebd45e6c309d58cb964",
+    "publisherUrl": "https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2019.01755/full",
+    "observedCopyrightLink": "https://creativecommons.org/licenses/by/4.0/",
+    "observedAt": "2026-11-30",
+    "method": "PUBLISHER_COPYRIGHT_LINK_READBACK",
+    "limitation": "JATS does not contain version URL; publisher article copyright link independently read and resolves to CC BY 4.0."
+  },
+  "customerDisplay": false,
+  "production": false,
+  "actionAuthority": false
+}

@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {replayAuthorityRecoverySnapshot} from '../../packages/recovery-operations/src/index.mjs';
+import {createPrincipal,PERMISSIONS,publishRoleAssignment,publishKnowledgeGovernancePolicy,recordAuthorizationDecision,authorizeRuntimeProfileManage,authorizeDeploymentControl,authorizeDeploymentRuntimeRead,authorizeDecisionProblemCreation} from '../../packages/authorization/src/index.mjs';
+import {authorizeContextWrite} from '../../packages/authorization/src/context-write.mjs';
+import {publishRightsPolicy,publishRightsGrant,evaluateRightsReadOnly,publishRightsDecision} from '../../packages/rights-authority/src/index.mjs';
+import {authorizeKnowledgeRelease} from '../../packages/knowledge-registry/src/release-authorization.mjs';
+import {KnowledgeReleaseService,releaseMemberResourceId,validateKnowledgeReleaseAuthority} from '../../packages/knowledge-release/src/index.mjs';
+import {publishRuntimeProfile} from '../../packages/runtime-profile/src/index.mjs';
+import {publishDeployment} from '../../packages/deployment/src/index.mjs';
+import {publishDecisionProblem} from '../../packages/decision-problem/src/index.mjs';
+import {publishContextDatum} from '../../packages/context-contract/src/index.mjs';
+import {publishContextManifest} from '../../packages/context-manifest/src/index.mjs';
+import {executeKnowledgeRetrieval} from '../../packages/knowledge-retrieval/src/index.mjs';
+import {assessKnowledgeApplicability,validateApplicabilityAssessment} from '../../packages/applicability/src/index.mjs';
+import {baseProfile} from '../runtime-profile/fixture.mjs';
+import {baseDeployment} from '../deployment/fixture.mjs';
+import {baseDecisionProblem} from '../knowledge-retrieval/fixture.mjs';
+import {datumInput} from '../context-manifest/fixtures.mjs';
+const [input,licenseFile,out]=process.argv.slice(2),read=p=>JSON.parse(readFileSync(p,'utf8'));
+const b=read(new URL('./release-input.json',import.meta.url));
+assert.equal(b.customerDisplay,false);assert.equal(b.production,false);assert.equal(b.actionAuthority,false);
+assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');assert.equal(process.env.GITHUB_EVENT_NAME,'pull_request');assert.equal(process.env.GITHUB_REPOSITORY,b.repository);assert.equal(process.env.GITHUB_ACTOR_ID,String(b.ownerId));
+const ev=read(process.env.GITHUB_EVENT_PATH);assert.equal(ev.sender.id,b.ownerId);assert.equal(ev.repository.owner.id,b.ownerId);assert.equal(ev.pull_request.number,b.pr);assert.equal(ev.pull_request.draft,true);assert.equal(ev.pull_request.head.ref,b.branch);assert.equal(ev.pull_request.head.repo.full_name,b.repository);
+assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),ev.pull_request.head.sha);
+assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),b.predecessorHead);
+const res=await fetch('https://api.github.com/repos/'+b.repository+'/issues/comments/'+b.ownerCommentId,{headers:{authorization:'Bearer '+process.env.GITHUB_TOKEN,accept:'application/vnd.github+json'},redirect:'error'});assert.equal(res.status,200);const comment=await res.json();assert.equal(comment.user.id,b.ownerId);assert.equal(comment.body,b.ownerComment);assert.equal(comment.updated_at,b.authorizedAt);assert.equal(comment.created_at,b.authorizedAt);assert.equal(comment.issue_url,'https://api.github.com/repos/'+b.repository+'/issues/'+b.pr);
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function exact(name,sha){const bytes=readFileSync(join(input,name));assert.equal(hash(bytes),sha);return JSON.parse(bytes);}
+const prior=exact('owner-adjudicated-candidate-ledger.json',b.ledgerSha256),receipt=exact('owner-adjudication-receipt.json',b.receiptSha256);
+assert.equal(receipt.formalScience,16);assert.equal(receipt.releaseAuthorized,false);assert.equal(prior.records.length,312);assert.equal(prior.audit.length,370);
+const {ledger}=replayAuthorityRecoverySnapshot(prior),sources=read(licenseFile);
+assert.equal(sources.length,10);
+const owner=createPrincipal({principalId:'github:'+b.ownerId,type:'USER',organizationId:b.organizationId,programIds:[b.programId]});
+const runtime=createPrincipal({principalId:'service.t13.real-science.internal',type:'SERVICE_ACCOUNT',organizationId:b.organizationId,programIds:[b.programId]});
+const ownership={organizationId:b.organizationId},target={...ownership,programId:b.programId};
+const rightsOwner={principalId:owner.principalId,type:owner.type,...ownership},rightsActor={principalId:runtime.principalId,type:runtime.type,...ownership};
+const at=new Date().toISOString(),until=new Date(Date.parse(at)+86400000).toISOString();
+const audit=(id,actor=owner,refs=[],details={})=>({eventId:'t11-k06:'+b.ownerCommentId+':'+id,occurredAt:at,actor:{type:actor.type,id:actor.principalId},inputRefs:refs,details:{ownerCommentId:b.ownerCommentId,scope:'INTERNAL_STAGING_SHADOW_ONLY',executionMode:'OWNER_DELEGATED_ASSISTANT',...details}});
+const role=(label,principal,permissions,scope)=>publishRoleAssignment({ledger,logicalId:'role.t11.real-science.'+label,version:'1',principal,role:label,roleDefinitionVersion:'adr-existing-permissions-v1',permissions,scope,audit:audit('role:'+label)});
+const releaseRole=role('KNOWLEDGE_RELEASE_MANAGER',owner,[PERMISSIONS.KNOWLEDGE_RELEASE],target);
+const profileRole=role('RUNTIME_PROFILE_MANAGER',owner,[PERMISSIONS.RUNTIME_PROFILE_MANAGE],{...ownership,resourceType:'RUNTIME_PROFILE'});
+const deploymentRole=role('DEPLOYMENT_MANAGER',owner,[PERMISSIONS.KNOWLEDGE_DEPLOY],target);
+const runtimeRole=role('RUNTIME_SERVICE',runtime,[PERMISSIONS.KNOWLEDGE_RUNTIME_USE],target);
+const decisionRole=role('DECISION_PROBLEM_CREATOR',owner,[PERMISSIONS.DECISION_PROBLEM_CREATE],{...ownership,resourceType:'DECISION_PROBLEM'});
+const contextRole=role('INTEGRATION_SERVICE',runtime,[PERMISSIONS.CONTEXT_WRITE],ownership);
+const auth=(id,decision,actor=owner)=>{assert.equal(decision.allowed,true,id);return recordAuthorizationDecision({ledger,decision,audit:audit('auth:'+id,actor)});};
+const obligation='RETAIN_SOURCE_ATTRIBUTION_LICENSE_ADAPTATION_NOTICE',rights=[];
+for(const [i,s] of sources.entries()){
+ const source=ledger.resolve(s.sourceRef),artifact=ledger.resolve(s.artifactRef),id=String(i+1);
+ assert.deepEqual(source.semanticPayload.ownership,ownership);assert.deepEqual(artifact.semanticPayload.sourceRef,source.ref);assert.equal(artifact.semanticPayload.contentHash,s.contentHash);assert.equal(source.semanticPayload.bibliographic.doi,s.attribution.doi);
+ const policy=publishRightsPolicy({ledger,logicalId:'rights.t11.internal.'+id,version:'1',ownership,ownerPrincipal:rightsOwner,basis:{class:'LICENSE',evidenceRefs:[source.ref,artifact.ref]},audit:audit('rights-policy:'+id,owner,[],{licenseEvidence:s.attribution,internalLicenseAdministratorNotCopyrightOwner:true})});
+ const grant=publishRightsGrant({ledger,logicalId:'rights-grant.t11.internal.'+id,version:'1',rightsPolicyRef:policy.ref,subjectRef:artifact.ref,grantee:{...ownership,principalId:runtime.principalId,principalType:runtime.type},rules:[{operation:'RETAIN_DERIVED',purposes:[b.purpose],jurisdictions:['NL'],obligations:[obligation]}],validFrom:at,validUntil:until,grantorPrincipal:rightsOwner,audit:audit('rights-grant:'+id)});
+ const args={ledger,rightsPolicyRef:policy.ref,subjectRef:artifact.ref,actor:rightsActor,evaluatorPrincipal:rightsOwner,operation:'RETAIN_DERIVED',purpose:b.purpose,jurisdiction:'NL',evaluatedAt:at};
+ const decision=publishRightsDecision({...args,logicalId:'rights-decision.t11.internal.'+id,version:'1',audit:audit('rights-decision:'+id)});
+ assert.equal(decision.semanticPayload.outcome,'ALLOW');assert.equal(evaluateRightsReadOnly({...args,enforceableObligations:[obligation]}).outcome,'ALLOW');
+ for(const operation of ['DISPLAY_EXCERPT','REDISTRIBUTE','TRAIN_MODEL','USE_FOR_PRODUCTION_DECISION'])assert.throws(()=>evaluateRightsReadOnly({...args,operation,enforceableObligations:[obligation]}),e=>e.code==='RIGHTS_DENIED');
+ rights.push({...s,rightsPolicyRef:policy.ref,rightsGrantRef:grant.ref,rightsDecisionRef:decision.ref});
+}
+const members=receipt.rows.filter(x=>x.qualifiedKnowledge),entitlements=[];
+assert.equal(members.length,16);
+for(const row of members){
+ const q=ledger.resolve(row.qualifiedKnowledge),r=rights.find(x=>x.qualifiedIds.includes(row.id));assert.ok(r);assert.equal(q.semanticPayload.allowedUses[0].use,b.purpose);
+ const policy=publishKnowledgeGovernancePolicy({ledger,logicalId:'policy.t11.release.'+row.id.toLowerCase(),version:'1',resourceId:releaseMemberResourceId(q.ref),ownership:q.semanticPayload.ownership,visibilityPolicy:[{principalId:owner.principalId}],qualificationScope:[{use:b.purpose}],deploymentScope:[target],audit:audit('release-policy:'+row.id,owner,[r.rightsDecisionRef])});
+ const decision=authorizeKnowledgeRelease({principal:owner,policy,roleAssignments:[releaseRole],releaseTarget:target});
+ assert.equal(authorizeKnowledgeRelease({principal:owner,policy,roleAssignments:[],releaseTarget:target}).allowed,false);
+ const au=auth('release:'+row.id,decision);
+ entitlements.push({knowledgeRef:q.ref,policyRef:policy.ref,authorizationDecisionAuditRef:au.ref});
+}
+const release=new KnowledgeReleaseService({ledger}).publishRelease({logicalId:'release.t11.real-science.internal',version:'1',memberEntitlements:entitlements,publisherPrincipal:owner,releaseTarget:target,audit:audit('release',owner,rights.map(x=>x.rightsDecisionRef))}).release;
+validateKnowledgeReleaseAuthority({ledger,knowledgeReleaseRef:release.ref});assert.equal(release.semanticPayload.memberRefs.length,16);
+const profileId='profile.t11.real-science.internal',profile=publishRuntimeProfile({ledger,logicalId:profileId,version:'1',profile:baseProfile({release},{controlScope:ownership,contextRequirements:{requiredSemanticIds:['crop.code'],epistemicConstraints:{'crop.code':['ASSERTION','OBSERVATION']}},allowedUseDeploymentConstraints:{usePurposes:[b.purpose],useClasses:['ADVISORY'],runtimeEnvironments:['STAGING'],rolloutStages:['SHADOW']}}),principal:owner,authorizationDecisionAuditRef:auth('profile',authorizeRuntimeProfileManage({principal:owner,roleAssignments:[profileRole],authorizationScope:{...ownership,resourceType:'RUNTIME_PROFILE',resourceId:profileId}})).ref,audit:audit('profile')});
+const deploymentId='deployment.t11.real-science.internal',deploymentInput=baseDeployment({profile},{deploymentScope:{...target,regions:['NL'],crops:['maize','soybean'],decisionTypes:[b.decisionType]},authorizedUse:{usePurposes:[b.purpose],useClasses:['ADVISORY']},effectiveInterval:{start:at,end:until},runtimeEnvironment:'STAGING',rolloutStage:'SHADOW'});
+const deployment=publishDeployment({ledger,logicalId:deploymentId,version:'1',deployment:deploymentInput,principal:owner,authorizationDecisionAuditRef:auth('deployment',authorizeDeploymentControl({principal:owner,roleAssignments:[deploymentRole],authorizationScope:{...target,resourceType:'DEPLOYMENT',resourceId:deploymentId},action:'PUBLISH',production:false})).ref,audit:audit('deployment')});
+const runtimeAuth=auth('runtime',authorizeDeploymentRuntimeRead({principal:runtime,roleAssignments:[runtimeRole],authorizationScope:{...target,resourceType:'DEPLOYMENT',resourceId:deploymentId}}),runtime);
+const cropResults=[];
+for(const crop of ['maize','soybean']){
+ const id='t13.real-science.'+crop;
+ const problem=publishDecisionProblem({ledger,logicalId:id+'.problem',version:'1',problem:baseDecisionProblem({decisionType:b.decisionType,targetRef:{...ownership,farmId:'internal-design-partner',fieldId:'field_geox_e2e01_001',seasonId:'season-2027'},logicalTime:at,decisionDeadline:until,decisionHorizon:{duration:'P1Y'},objective:{code:'EVALUATE_CROP_ESTABLISHMENT_EVIDENCE_GAPS'},actionSpace:['EVALUATE_'+crop.toUpperCase()],usePurpose:b.purpose}),principal:owner,authorizationDecisionAuditRef:auth('problem:'+crop,authorizeDecisionProblemCreation({principal:owner,roleAssignments:[decisionRole],authorizationScope:{...ownership,resourceType:'DECISION_PROBLEM',resourceId:id+'.problem'}})).ref,audit:audit('problem:'+crop)});
+ const datumId=id+'.crop-intent',datum=publishContextDatum({ledger,logicalId:datumId,version:'1',target:ownership,datum:datumInput({semanticId:'crop.code',value:{type:'CATEGORY',category:crop},unit:'1',epistemicClass:'ASSERTION',provenanceClass:'USER',effectiveInterval:{start:at,end:until},availableAt:at,spatialSupport:{type:'FIELD',geometryRef:'field_geox_e2e01_001'},verticalSupport:null,source:{providerId:'owner-internal-advisory',sourceRef:'owner-comment:'+b.ownerCommentId,contentHash:'sha256:'+hash(Buffer.from(crop+':proposed-crop-only:'+b.ownerCommentId))}}),principal:runtime,authorizationDecisionAuditRef:auth('datum:'+crop,authorizeContextWrite({principal:runtime,roleAssignments:[contextRole],authorizationScope:{...ownership,resourceType:'CONTEXT_DATUM',resourceId:datumId}}),runtime).ref,audit:audit('datum:'+crop,runtime)});
+ const manifestId=id+'.manifest',manifest=publishContextManifest({ledger,logicalId:manifestId,version:'1',decisionProblemRef:problem.ref,evidenceCutoff:at,datumRefs:[datum.ref],resolvedReferenceReceiptRefs:[],principal:runtime,authorizationDecisionAuditRef:auth('manifest:'+crop,authorizeContextWrite({principal:runtime,roleAssignments:[contextRole],authorizationScope:{...ownership,resourceType:'CONTEXT_MANIFEST',resourceId:manifestId}}),runtime).ref,audit:audit('manifest:'+crop,runtime)});
+ const retrieval=executeKnowledgeRetrieval({ledger,logicalId:id+'.retrieval',version:'1',decisionProblemRef:problem.ref,deploymentRef:deployment.ref,principal:runtime,runtimeAuthorizationDecisionAuditRef:runtimeAuth.ref,config:{},audit:audit('retrieve:'+crop,runtime)});
+ assert.equal(retrieval.semanticPayload.candidateRefs.length,16);
+ const assessments=retrieval.semanticPayload.candidateRefs.map(ref=>{
+  const row=members.find(x=>x.qualifiedKnowledge.semanticHash===ref.semanticHash);assert.ok(row);
+  const a=assessKnowledgeApplicability({ledger,logicalId:id+'.assessment.'+row.id.toLowerCase(),version:'1',knowledgeRetrievalResultRef:retrieval.ref,knowledgeRef:ref,contextManifestRef:manifest.ref,audit:audit('assessment:'+crop+':'+row.id,runtime)});
+  validateApplicabilityAssessment({ledger,applicabilityAssessmentRef:a.ref});
+  const v=a.semanticPayload,matching=(row.id.startsWith('C')===(crop==='maize'));
+  assert.equal(v.transportStatus,matching?'CALIBRATION_REQUIRED':'CONFLICT');assert.equal(v.runtimeUse,matching?'CONDITIONAL':'BLOCKED');
+  return {id:row.id,ref:a.ref,transportStatus:v.transportStatus,runtimeUse:v.runtimeUse,requiredCalibrationCodes:v.requiredCalibrationCodes,missingContextSemanticIds:v.missingContextSemanticIds};
+ });
+ cropResults.push({crop,problemRef:problem.ref,manifestRef:manifest.ref,retrievalRef:retrieval.ref,assessments});
+}
+const snap=ledger.exportSnapshot();for(const r of prior.records)assert.deepEqual(ledger.resolve(r.ref),r);
+for(const [field,key] of [['audit','eventHash'],['lineage','lineageHash']]){const m=new Map(snap[field].map(x=>[x[key],x]));for(const x of prior[field])assert.deepEqual(m.get(x[key]),x);}
+assert.equal(cropResults.flatMap(x=>x.assessments).length,32);
+const restored=replayAuthorityRecoverySnapshot(snap);for(const r of snap.records)assert.deepEqual(restored.ledger.resolve(r.ref),r);
+mkdirSync(out,{recursive:true});
+const result={status:'PASS_T11_K06_REAL_SCIENCE_INTERNAL_NATIVE_A07_A08',ownerCommentId:b.ownerCommentId,releaseRef:release.ref,profileRef:profile.ref,deploymentRef:deployment.ref,members:16,sourceRights:10,sourceAttribution: rights,cropResults,conditional:16,blockedCrossCrop:16,fieldEvidence:'PROPOSED_CROP_ASSERTION_ONLY_NO_ACTUAL_FIELD_CALIBRATION',targetFieldOutcome:'UNKNOWN',customerEvidenceDisplay:'HOLD_IMMUTABLE_SOURCE_ARTIFACT_RIGHTS_SNAPSHOT_NOT_BOUND',production:false,actionAuthority:false,scope:'INTERNAL_STAGING_SHADOW_ONLY',managerBrowserAccepted:false,preservedRecords:prior.records.length,preservedAudit:prior.audit.length};
+writeFileSync(join(out,'real-science-release-ledger.json'),JSON.stringify(snap,null,2));writeFileSync(join(out,'real-science-release-receipt.json'),JSON.stringify(result,null,2));console.log(JSON.stringify({...result,sourceAttribution:undefined,cropResults:cropResults.map(x=>({crop:x.crop,assessments:x.assessments.length,conditional:x.assessments.filter(y=>y.runtimeUse==='CONDITIONAL').length,blocked:x.assessments.filter(y=>y.runtimeUse==='BLOCKED').length}))}));

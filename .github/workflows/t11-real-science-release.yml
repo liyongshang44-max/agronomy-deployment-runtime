@@ -1,0 +1,45 @@
+name: T11 K06 real science internal release and native consumption
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-real-science/**'
+      - '.github/workflows/t11-real-science-release.yml'
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+jobs:
+  release-and-consume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46407238486
+          name: t11-owner-adjudicated-candidate-ledger
+          path: ${{ runner.temp }}/t11-adjudicated
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46358900834
+          name: t11-central-native-review-index
+          path: ${{ runner.temp }}/t11-frozen
+      - run: python3 acceptance/t11-real-science/read-license-evidence.py "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-adjudicated" "$RUNNER_TEMP/t11-rights.json"
+      - run: node acceptance/t11-real-science/release-and-consume.mjs "$RUNNER_TEMP/t11-adjudicated" "$RUNNER_TEMP/t11-rights.json" "$RUNNER_TEMP/t11-release"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-real-science-internal-release
+          path: ${{ runner.temp }}/t11-release
+          if-no-files-found: error
