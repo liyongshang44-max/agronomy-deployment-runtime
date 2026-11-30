@@ -1,0 +1,24 @@
+{
+  "status": "BOUNDED_SOURCE_RIGHTS_REVIEW_NO_GRANT",
+  "S06": {
+    "doi": "10.1038/s41598-025-91780-9",
+    "publisher": "https://www.nature.com/articles/s41598-025-91780-9",
+    "observedLicense": "CC-BY-NC-ND-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "decision": "HOLD_COMMERCIAL_INTERNAL_REUSE_PERMISSION_NOT_ESTABLISHED",
+    "reason": "NC/ND cannot be treated as commercial retention or derivative sharing permission; no permission or statutory exception established.",
+    "retainFulltext": false,
+    "customerDisplay": false
+  },
+  "S08": {
+    "doi": "10.3389/fpls.2022.971893",
+    "publisher": "https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2022.971893/full",
+    "observedPublisherLink": "https://creativecommons.org/licenses/by/4.0/",
+    "decision": "HOLD_EXACT_ARTIFACT_AND_PUBLISHER_LICENSE_BINDING",
+    "reason": "Publisher copyright links CC BY 4.0; previous JATS explicit license failed. Need bind publisher evidence and exact original bytes before compiler; no alternative license inference or automatic RightsGrant.",
+    "retainFulltext": false,
+    "customerDisplay": false
+  },
+  "rightsPolicy": "Existing ADR supports operation/purpose/grantee/obligation-scoped grants, but does not establish legal permission itself.",
+  "formalAuthority": false
+}

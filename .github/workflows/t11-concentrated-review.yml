@@ -1,0 +1,29 @@
+name: T11 concentrated scientific review packet
+on:
+  pull_request:
+    paths:
+      - 'docs/design_partner/geox-e2e01-wp2/t11-review-20261130/**'
+      - '.github/workflows/t11-concentrated-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review-packet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46358900834
+          name: t11-central-native-review-index
+          path: ${{ runner.temp }}/t11-frozen
+      - run: python3 docs/design_partner/geox-e2e01-wp2/t11-review-20261130/prepare-review.py "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-review-packet"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-concentrated-review-packet
+          path: ${{ runner.temp }}/t11-review-packet
+          if-no-files-found: error
