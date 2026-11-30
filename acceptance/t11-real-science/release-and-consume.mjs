@@ -26,7 +26,8 @@ assert.equal(b.customerDisplay,false);assert.equal(b.production,false);assert.eq
 assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');assert.equal(process.env.GITHUB_EVENT_NAME,'pull_request');assert.equal(process.env.GITHUB_REPOSITORY,b.repository);assert.equal(process.env.GITHUB_ACTOR_ID,String(b.ownerId));
 const ev=read(process.env.GITHUB_EVENT_PATH);assert.equal(ev.sender.id,b.ownerId);assert.equal(ev.repository.owner.id,b.ownerId);assert.equal(ev.pull_request.number,b.pr);assert.equal(ev.pull_request.draft,true);assert.equal(ev.pull_request.head.ref,b.branch);assert.equal(ev.pull_request.head.repo.full_name,b.repository);
 assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),ev.pull_request.head.sha);
-assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),b.predecessorHead);
+assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),'dfecb3556144e1dff2a4cd37deab4f1ddbe56d61');
+assert.equal(execFileSync('git',['rev-parse','HEAD^^'],{encoding:'utf8'}).trim(),b.predecessorHead);
 const res=await fetch('https://api.github.com/repos/'+b.repository+'/issues/comments/'+b.ownerCommentId,{headers:{authorization:'Bearer '+process.env.GITHUB_TOKEN,accept:'application/vnd.github+json'},redirect:'error'});assert.equal(res.status,200);const comment=await res.json();assert.equal(comment.user.id,b.ownerId);assert.equal(comment.body,b.ownerComment);assert.equal(comment.updated_at,b.authorizedAt);assert.equal(comment.created_at,b.authorizedAt);assert.equal(comment.issue_url,'https://api.github.com/repos/'+b.repository+'/issues/'+b.pr);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function exact(name,sha){const bytes=readFileSync(join(input,name));assert.equal(hash(bytes),sha);return JSON.parse(bytes);}

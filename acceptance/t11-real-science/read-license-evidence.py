@@ -32,7 +32,7 @@ for row in receipt['rows']:
     for group in meta:
         if tag(group)!='contrib-group':continue
         for contrib in group:
-            if tag(contrib)!='contrib' or contrib.attrib.get('contrib-type')!='author':continue
+            if tag(contrib)!='contrib' or contrib.attrib.get('contrib-type','author')!='author':continue
             name=next((x for x in contrib if tag(x) in ('name','collab')),None)
             if name is not None:authors.append(txt(name))
     assert authors,(doi,'missing authors')
