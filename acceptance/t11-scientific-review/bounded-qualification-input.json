@@ -1,0 +1,152 @@
+{
+  "status": "UNSIGNED_FINAL_K03_K04_PROPOSALS_NOT_SCIENTIFIC_AUTHORITY",
+  "purpose": "CROP_ESTABLISHMENT_APPLICABILITY",
+  "decisionType": "CROP_SELECTION",
+  "sourceOnlyNamespace": "study.",
+  "positiveScope": "Only bounded evidence-gap and scientific-condition interpretation; never direct recommendation, numeric transfer, or field decision authority. Every positive proposal requires calibration under native A08.",
+  "proposals": [
+    {
+      "id": "C01",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "CULTIVAR_MATURITY_AND_END_USE",
+      "rationale": "Crop maturity class and intended harvest endpoint must be identified; regional study not target calibration."
+    },
+    {
+      "id": "C02",
+      "recommendedDisposition": "HOLD_CLAIM_REVISION",
+      "reasonCode": "SOURCE_PERIOD_CONFLICT",
+      "rationale": "The abstract reports 2009–2019, whereas Materials and Methods reports 2005–2015. Preserve both; do not choose a period or qualify the current claim.",
+      "evidence": [
+        {
+          "section": "Abstract",
+          "reportedPeriod": "2009–2019",
+          "paragraph_sha256": "dfafd4c3483ee9dde669c2b455778dd8cf7df04083193a65e5e086ec6e2b916b"
+        },
+        {
+          "section": "Materials and Methods",
+          "reportedPeriod": "2005–2015",
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "CULTIVAR_PHOTOPERIOD_FIELD_TRANSFER",
+      "rationale": "Need genotype, latitude, temperature and local flowering response; overexpression experiment is not a field threshold."
+    },
+    {
+      "id": "C04",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "SEEDBED_HYDROTHERMAL_VALIDATION",
+      "rationale": "Need measured seed-depth soil temperature, moisture basis, chilling exposure, seed lot and field emergence validation."
+    },
+    {
+      "id": "C05",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "STAGE_SPECIFIC_COLD_EXPOSURE_VALIDATION",
+      "rationale": "Need crop stage, canopy temperature, exposure duration and cultivar; review evidence is qualitative."
+    },
+    {
+      "id": "C06",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "ROOT_ZONE_STRUCTURE_AND_HYDRAULICS",
+      "rationale": "Need soil profile, texture, compaction, depth, hydraulic parameters and actual rooting evidence."
+    },
+    {
+      "id": "C07",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "LOCAL_SOIL_ACIDITY_AND_TREATMENT_VALIDATION",
+      "rationale": "Need pH assay, depth, buffering, exchangeable acidity and local treatment response; no application rate."
+    },
+    {
+      "id": "C08",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "STAGE_SPECIFIC_ROOT_ZONE_WATER_VALIDATION",
+      "rationale": "Need stage, soil water profile, stress duration/intensity and hybrid-specific field response."
+    },
+    {
+      "id": "C09",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "REGIONAL_TRIAL_TRANSFER_VALIDATION",
+      "rationale": "Need local climate, cultivar maturity and end use; German sampling domain alone is insufficient."
+    },
+    {
+      "id": "C10",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "FARM_YIELD_ENDPOINT_AND_LOCAL_VALIDATION",
+      "rationale": "Need same yield endpoint, local field history, market outlet and actual economics; no predicted yield or margin."
+    },
+    {
+      "id": "S01",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "CULTIVAR_THERMAL_RESPONSE_VALIDATION",
+      "rationale": "Need cultivar identity, maturity group, thermal convention and target-region trial evidence."
+    },
+    {
+      "id": "S02",
+      "recommendedDisposition": "PROHIBIT_USE",
+      "reasonCode": "PHENOLOGY_ENDPOINT_CONFLICT",
+      "rationale": "VE–R7 versus VC–R7 reporting mismatch; numeric model error is not authorized for target-field use."
+    },
+    {
+      "id": "S03",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "CULTIVAR_PHOTOTHERMAL_VALIDATION",
+      "rationale": "Need cultivar, latitude, day length, sowing date and local phenology; no universal photoperiod."
+    },
+    {
+      "id": "S04",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "SEEDBED_EMERGENCE_VALIDATION",
+      "rationale": "Need field seedbed temperature, water, seed lot, sowing depth and emergence observations; germination endpoint is distinct."
+    },
+    {
+      "id": "S05",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "LOCAL_COLD_EXPOSURE_VALIDATION",
+      "rationale": "Need cultivar, stage and local cold exposure; excluded treatments do not define lethal frost."
+    },
+    {
+      "id": "S07",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "LOCAL_SOIL_ACIDITY_GENOTYPE_VALIDATION",
+      "rationale": "Need pH assay and depth, acidity, P, nodulation, cultivar and local soil response."
+    },
+    {
+      "id": "S09",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "LOCAL_WATER_REGIME_AND_REGION_VALIDATION",
+      "rationale": "Need local cultivar, soil hydraulics and water regime; optimal irrigation experiments not Dutch rainfed proof."
+    },
+    {
+      "id": "S10",
+      "recommendedDisposition": "QUALIFY_USE",
+      "reasonCode": "LOCAL_YIELD_QUALITY_AND_ECONOMICS_VALIDATION",
+      "rationale": "Need cultivar, multi-year local trials, harvest quality, outlet and costs; no profitability or ranking. Protein content was unavailable for GÜL; seven reporting sites are not seven complete protein-observation sites. Require endpoint-specific completeness for any comparison.",
+      "additionalLimitation": {
+        "code": "PROTEIN_DATA_MISSING_GUL",
+        "description": "GÜL lacks protein content data. Seven reporting sites do not imply complete seven-site protein observations; no imputation or complete-site quality comparison without endpoint-specific evidence."
+      },
+      "additionalCalibrationCode": "ENDPOINT_SPECIFIC_PROTEIN_COMPLETENESS_REQUIRED",
+      "sourceContextCorrection": {
+        "semanticHint": "study.protein_data_missing_site",
+        "valueCandidate": "GÜL",
+        "paragraph_sha256": "94996029d461f2fe84846b43dc1fae2e70d6a684de838f97f1409d60e211dfcc",
+        "sourceAssertion": "Protein content data were unavailable for GÜL."
+      }
+    }
+  ],
+  "sourceHolds": [
+    "S06",
+    "S08"
+  ],
+  "acceptedDistribution": {
+    "qualify": 16,
+    "prohibit": 1,
+    "claimRevisionHold": 1,
+    "sourceHolds": 2,
+    "formalScience": 0
+  },
+  "authorizedPredecessorArtifact": 15354818864
+}

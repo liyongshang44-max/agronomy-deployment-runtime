@@ -1,0 +1,33 @@
+name: T11 scientific review context successors
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-scientific-review/**'
+      - '.github/workflows/t11-scientific-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scientific-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46358900834
+          name: t11-central-native-review-index
+          path: ${{ runner.temp }}/t11-frozen
+      - run: python3 acceptance/t11-scientific-review/resolve-review-locators.py "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-review-located.json"
+      - run: node acceptance/t11-scientific-review/compile-context-successors.mjs "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-review-located.json" "$RUNNER_TEMP/t11-review-successors"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-review-context-successors
+          path: ${{ runner.temp }}/t11-review-successors
+          if-no-files-found: error

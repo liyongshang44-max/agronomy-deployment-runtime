@@ -1,0 +1,46 @@
+name: T11 semantic adjudication and bounded qualification proposals
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-scientific-review/**'
+      - '.github/workflows/t11-semantic-qualification.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  semantic-qualification-preparation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46358900834
+          name: t11-central-native-review-index
+          path: ${{ runner.temp }}/t11-frozen
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46370446787
+          name: t11-review-context-successors
+          path: ${{ runner.temp }}/t11-successor
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46373240479
+          name: t11-candidate-ledger-authority
+          path: ${{ runner.temp }}/t11-authorized
+      - run: python3 acceptance/t11-scientific-review/verify-final-disposition-evidence.py "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-delta.json"
+      - run: python3 acceptance/t11-scientific-review/verify-decimal-lexemes.py "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-successor" "$RUNNER_TEMP/t11-decimals.json"
+      - run: node acceptance/t11-scientific-review/prepare-bounded-qualification.mjs "$RUNNER_TEMP/t11-frozen" "$RUNNER_TEMP/t11-authorized" "$RUNNER_TEMP/t11-delta.json" "$RUNNER_TEMP/t11-decimals.json" "$RUNNER_TEMP/t11-qualification"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-final-owner-adjudication
+          path: ${{ runner.temp }}/t11-qualification
+          if-no-files-found: error

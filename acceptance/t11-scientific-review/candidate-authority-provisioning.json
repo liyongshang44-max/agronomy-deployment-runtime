@@ -1,0 +1,26 @@
+{
+  "status": "OWNER_REQUESTED_CANDIDATE_LEDGER_ROLE_PROVISIONING",
+  "repository": "liyongshang44-max/agronomy-deployment-runtime",
+  "repositoryId": 1335009961,
+  "owner": {
+    "login": "liyongshang44-max",
+    "id": 246404874,
+    "principalId": "github:246404874"
+  },
+  "organizationId": "isolated-t11-review-workspace",
+  "pr": 236,
+  "branch": "science/t11-native-review-candidates-20261130",
+  "predecessorHead": "5452e2194d0bc3cc0f4902700a4ba18da4fee9d8",
+  "predecessorArtifact": 15353884540,
+  "predecessorArtifactDigest": "sha256:8bf5e1f57062c5c184bbf5894ed1526d0c67b52c981472355270fda7c1b0a1fc",
+  "roles": [
+    "AGRONOMY_REVIEWER",
+    "SCIENTIFIC_APPROVER"
+  ],
+  "qualificationUse": "CROP_ESTABLISHMENT_APPLICABILITY",
+  "authorizationScope": "CANDIDATE_LEDGER_ONLY",
+  "scientificDecisionAuthorized": false,
+  "releaseAuthorized": false,
+  "productionAuthorized": false,
+  "actionAuthorized": false
+}

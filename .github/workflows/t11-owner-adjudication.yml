@@ -1,0 +1,32 @@
+name: T11 Owner authorized native scientific adjudication
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-scientific-review/owner-adjudication-binding.json'
+      - 'acceptance/t11-scientific-review/execute-owner-adjudication.mjs'
+      - '.github/workflows/t11-owner-adjudication.yml'
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+jobs:
+  owner-adjudication:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46407238486
+          name: t11-owner-adjudicated-candidate-ledger
+          path: ${{ runner.temp }}/t11-adjudicated
+      - run: node acceptance/t11-scientific-review/replay-owner-adjudication.mjs "$RUNNER_TEMP/t11-adjudicated"

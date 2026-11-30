@@ -1,0 +1,48 @@
+[
+  {
+    "id": "C09",
+    "sourceCandidate": "CORN-LAIDIG-2025-01",
+    "claim": "German variety trials sampled typical maize growing regions with maturity-group climatic requirements in mind, not the target Dutch field.",
+    "anchors": [
+      "typical growing regions according to the climatic requirements"
+    ],
+    "remaining": "Local field transfer and maturity-specific applicability not established."
+  },
+  {
+    "id": "S01",
+    "sourceCandidate": "SOY-SCHOVING-2020-01",
+    "claim": "Cultivars in the same maturity group may have different thermal accumulation requirements; maturity group alone is insufficient.",
+    "anchors": [
+      "two cultivars of the same maturity group"
+    ],
+    "remaining": "Belgian early-maturity scores and cultivar-specific local validation not established."
+  },
+  {
+    "id": "S04",
+    "sourceCandidate": "SOY-SCHOVING-2020-01",
+    "claim": "EXP1 examined germination of ten cultivars across eleven temperatures in a controlled experiment; it is not field seedbed guidance.",
+    "anchors": [
+      "Seeds of the 10 cultivars were incubated under eleven temperatures"
+    ],
+    "remaining": "Field sowing, seedbed moisture and seed-lot transfer remain unknown."
+  },
+  {
+    "id": "S05",
+    "sourceCandidate": "SOY-SCHOVING-2020-01",
+    "claim": "Early and late EXP2 planting treatments suffered cold damage and were excluded from analysis.",
+    "anchors": [
+      "planting dates experienced damaging cold stress"
+    ],
+    "remaining": "No frost threshold or target-field frost exposure probability established."
+  },
+  {
+    "id": "S09",
+    "sourceCandidate": "SOY-SCHOVING-2020-01",
+    "claim": "EXP3 field validation was conducted in the Toulouse region under optimal irrigation, not in rainfed Dutch fields.",
+    "anchors": [
+      "Eight field experiments were conducted",
+      "All the experiments were optimally irrigated"
+    ],
+    "remaining": "Belgian trials and Dutch field transfer remain unresolved."
+  }
+]
