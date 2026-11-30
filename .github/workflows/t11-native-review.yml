@@ -24,6 +24,7 @@ jobs:
           run-id: 46221660833
           name: t11-crop-original-sources-and-receipts
           path: ${{ runner.temp }}/t11-original
+      - run: python3 acceptance/t11-native-review/locate-retained.py "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-original/supplemental-locations.json"
       - run: node acceptance/t11-native-review/compile.mjs "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-review"
       - uses: actions/upload-artifact@v4
         with:
