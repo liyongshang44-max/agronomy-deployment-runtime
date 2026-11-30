@@ -1,5 +1,5 @@
 {
-  "status": "UNSIGNED_K04_PROPOSALS_NOT_SCIENTIFIC_AUTHORITY",
+  "status": "UNSIGNED_FINAL_K03_K04_PROPOSALS_NOT_SCIENTIFIC_AUTHORITY",
   "purpose": "CROP_ESTABLISHMENT_APPLICABILITY",
   "decisionType": "CROP_SELECTION",
   "sourceOnlyNamespace": "study.",
@@ -13,9 +13,21 @@
     },
     {
       "id": "C02",
-      "recommendedDisposition": "QUALIFY_USE",
-      "reasonCode": "LOCAL_PHENOLOGY_STAGE_AND_THERMAL_MODEL",
-      "rationale": "Need local cultivar phenology, collar-stage definition, GDD algorithm and validation."
+      "recommendedDisposition": "HOLD_CLAIM_REVISION",
+      "reasonCode": "SOURCE_PERIOD_CONFLICT",
+      "rationale": "The abstract reports 2009–2019, whereas Materials and Methods reports 2005–2015. Preserve both; do not choose a period or qualify the current claim.",
+      "evidence": [
+        {
+          "section": "Abstract",
+          "reportedPeriod": "2009–2019",
+          "paragraph_sha256": "dfafd4c3483ee9dde669c2b455778dd8cf7df04083193a65e5e086ec6e2b916b"
+        },
+        {
+          "section": "Materials and Methods",
+          "reportedPeriod": "2005–2015",
+          "paragraph_sha256": "9add943e3cf895e4b4ec68e1ed9273fb5a0429defffa8738327324e89a497675"
+        }
+      ]
     },
     {
       "id": "C03",
@@ -111,11 +123,30 @@
       "id": "S10",
       "recommendedDisposition": "QUALIFY_USE",
       "reasonCode": "LOCAL_YIELD_QUALITY_AND_ECONOMICS_VALIDATION",
-      "rationale": "Need cultivar, multi-year local trials, harvest quality, outlet and costs; no profitability or ranking."
+      "rationale": "Need cultivar, multi-year local trials, harvest quality, outlet and costs; no profitability or ranking. Protein content was unavailable for GÜL; seven reporting sites are not seven complete protein-observation sites. Require endpoint-specific completeness for any comparison.",
+      "additionalLimitation": {
+        "code": "PROTEIN_DATA_MISSING_GUL",
+        "description": "GÜL lacks protein content data. Seven reporting sites do not imply complete seven-site protein observations; no imputation or complete-site quality comparison without endpoint-specific evidence."
+      },
+      "additionalCalibrationCode": "ENDPOINT_SPECIFIC_PROTEIN_COMPLETENESS_REQUIRED",
+      "sourceContextCorrection": {
+        "semanticHint": "study.protein_data_missing_site",
+        "valueCandidate": "GÜL",
+        "paragraph_sha256": "94996029d461f2fe84846b43dc1fae2e70d6a684de838f97f1409d60e211dfcc",
+        "sourceAssertion": "Protein content data were unavailable for GÜL."
+      }
     }
   ],
   "sourceHolds": [
     "S06",
     "S08"
-  ]
+  ],
+  "acceptedDistribution": {
+    "qualify": 16,
+    "prohibit": 1,
+    "claimRevisionHold": 1,
+    "sourceHolds": 2,
+    "formalScience": 0
+  },
+  "authorizedPredecessorArtifact": 15354818864
 }
