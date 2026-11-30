@@ -1,0 +1,32 @@
+name: T11 isolated native science candidates
+on:
+  pull_request:
+    paths:
+      - 'acceptance/t11-native-review/**'
+      - '.github/workflows/t11-native-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-review-candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46221660833
+          name: t11-crop-original-sources-and-receipts
+          path: ${{ runner.temp }}/t11-original
+      - run: node acceptance/t11-native-review/compile.mjs "$RUNNER_TEMP/t11-original" "$RUNNER_TEMP/t11-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t11-central-native-review-index
+          path: ${{ runner.temp }}/t11-review
+          if-no-files-found: error
