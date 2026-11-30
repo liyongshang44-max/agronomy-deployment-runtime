@@ -50,13 +50,13 @@ export function createEnvironment() {
   return { ledger, sourceRegistry, approver, approverRole };
 }
 
-function contextProposal(text) {
+function contextProposal(text,crop='maize') {
   const families = Object.fromEntries(SOURCE_CONTEXT_FAMILIES.map((family) => [family, { status: 'NOT_REPORTED', dimensions: [] }]));
   families.BIOLOGICAL = {
     status: 'REPORTED',
     dimensions: [{
       semanticHint: 'crop.identity',
-      valueCandidate: 'maize',
+      valueCandidate: crop,
       supportClass: 'EXPLICIT_SOURCE',
       sourceLocator: { kind: 'WHOLE_ARTIFACT' }
     }]
@@ -103,7 +103,9 @@ export function makeQualifiedKnowledge(env, {
   assertion,
   ownership = { organizationId: 'org-a', tenantId: 'tenant-a' },
   useTarget = USE_APPLICABILITY,
-  sourceFixture = null
+  sourceFixture = null,
+  crop = 'maize',
+  semanticPreconditions = [{ semanticId: 'crop.code', operator: 'EQUALS', value: crop }]
 }) {
   const { ledger, sourceRegistry } = env;
   const source = sourceRegistry.registerSource({
@@ -149,7 +151,7 @@ export function makeQualifiedKnowledge(env, {
         claimType: 'OPERATIONAL_RECOMMENDATION',
         assertion,
         sourceLocator: { kind: 'WHOLE_ARTIFACT' },
-        sourceContext: contextProposal(text)
+        sourceContext: contextProposal(text,crop)
       }]
     },
     audit: audit(`evt-compilation-${label}`, 'compiler-service', 'SERVICE_ACCOUNT')
@@ -244,7 +246,7 @@ export function makeQualifiedKnowledge(env, {
     sourceContextRef: reviewed.sourceContext.ref,
     disposition: 'QUALIFY_USE',
     qualificationTarget: useTarget,
-    semanticPreconditions: [{ semanticId: 'crop.code', operator: 'EQUALS', value: 'maize' }],
+    semanticPreconditions,
     approverPrincipal: approver,
     authorizationDecisionAuditRef: qualificationAuth.ref,
     audit: audit(`evt-qualification-${label}`, approver.principalId)

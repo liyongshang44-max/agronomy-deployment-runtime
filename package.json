@@ -29,7 +29,7 @@
     "test:runtime-profile": "node acceptance/runtime-profile/run.mjs && node acceptance/runtime-profile/integrity.mjs && node acceptance/runtime-profile/lifecycle.mjs && node acceptance/runtime-profile/robustness.mjs",
     "test:deployment": "node acceptance/deployment/run.mjs && node acceptance/deployment/integrity.mjs && node acceptance/deployment/lifecycle.mjs && node acceptance/deployment/time-hardening.mjs && node acceptance/deployment/retry.mjs",
     "test:knowledge-retrieval": "node acceptance/knowledge-retrieval/run.mjs && node acceptance/knowledge-retrieval/integrity.mjs && node acceptance/knowledge-retrieval/lifecycle.mjs && node acceptance/knowledge-retrieval/multi-member.mjs",
-    "test:applicability": "node acceptance/applicability/run.mjs && node acceptance/applicability/integrity.mjs && node acceptance/applicability/hardening.mjs",
+    "test:applicability": "node acceptance/applicability/run.mjs && node acceptance/applicability/integrity.mjs && node acceptance/applicability/hardening.mjs && node acceptance/t13-crop-establishment/run.mjs",
     "test:escalation-read-model": "node acceptance/escalation-read-model/run.mjs && node acceptance/escalation-read-model/integrity.mjs",
     "test:workbench": "node acceptance/workbench/run.mjs && node acceptance/workbench/integrity.mjs && node acceptance/workbench/actions.mjs && node acceptance/workbench/instrumentation.mjs && node acceptance/workbench/derived.mjs",
     "test:gate-a": "node acceptance/gate-a/run.mjs && node acceptance/gate-a/integrity.mjs",
