@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { projectGeoxProductionEvidenceV1 as project } from './production-evidence-v1.mjs';
+
+// Isolated inputs in the shape of GEOX@a5a3470d manager_native_commands_v1.fixture.ts.
+// Not field observations, not a PG run, and not a new scientific evaluation.
+const scope={tenant_id:'p6_native_t',project_id:'p6_native_p',group_id:'p6_native_g',field_id:'asset-w2-independent-fixture'};
+const sha=v=>createHash('sha256').update(v).digest('hex');
+const fact=(prefix,season,request)=>prefix+sha(JSON.stringify([...Object.values(scope),season,request]));
+const cutoff='2026-12-13T14:00:00.000Z';
+const program={fact_id:'fixture-program-v1',source:'manager/field-program/v1',occurred_at:'2026-12-13T12:00:00.000Z',payload:{...scope,program_id:'fixture-program',season_id:'w2-isolated-season',crop_code:'CORN',status:'DRAFT',targets:{yield_target_basis:{product_type:'GRAIN_MAIZE'}}}};
+const season={season_id:'w2-isolated-season',crop:'CORN',start_date:'2028-04-01',end_date:'2028-10-01',status:'PLANNED'};
+const raw=Buffer.from('TEST_ONLY fixture label');
+const seed={crop_code:'CORN',variety_name:'TEST_ONLY cultivar',supplier:'TEST_ONLY supplier',lot_code:'fixture-lot',label_version:'fixture-v1',maturity_system:null,maturity_value:null,provenance:{source_kind:'RETAINED_ORIGINAL',source_ref:'TEST_ONLY seed label',source_date:'2026-12-01'},original:{name:'fixture-label.txt',media_type:'text/plain',base64:raw.toString('base64')}};
+const v1={fact_id:fact('asset_inputs_',season.season_id,'asset-inputs-first'),occurred_at:'2026-12-13T12:30:00.000Z',intent:{request_id:'asset-inputs-first',seed},original_sha256:sha(raw)};
+const seasonal={scope,fact_id:v1.fact_id,item:{field_id:scope.field_id,season,current:v1,versions:[v1],semantics:'MANAGER_DECLARED_SEASONAL_INPUTS_ONLY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false}};
+const past={season_id:'fixture-past-season',crop:'SOYBEAN',start_date:'2025-04-01',end_date:'2025-10-01',status:'CLOSED'};
+const record={crop_code:'SOYBEAN',variety_code:null,product_label:'grain',planting_date:'2025-04-20',harvest_date:'2025-09-25',planted_area_ha:2,harvested_area_ha:2,harvested_mass:5,mass_unit:'t',moisture_pct:null,source_kind:'MANAGER_TRANSCRIPTION',source_ref:'TEST_ONLY historical record',source_date:'2025-10-01',original_name:null,original_base64:null};
+const h1={fact_id:fact('fop_history_',past.season_id,'history-first'),occurred_at:'2026-12-13T12:40:00.000Z',request_id:'history-first',record,original_sha256:null,semantics:'MANAGER_DECLARED_HISTORICAL_PRODUCTION_ONLY'};
+const history={scope,fact_id:h1.fact_id,item:{field_id:scope.field_id,season:past,current:h1,versions:[h1],semantics:'MANAGER_DECLARED_HISTORICAL_PRODUCTION_ONLY',scientific_qualification:'NOT_ESTABLISHED',execution_authority:false}};
+const input={program,decision_cutoff:cutoff,seasonal,historical:[history]};
+const a=project(input);
+assert.equal(a.seed.variety_name,seed.variety_name);assert.equal(a.seed.maturity_value,null);assert.equal(a.seed.original_sha256,sha(raw));
+assert.equal(a.historical_records[0].moisture_pct,null);assert.equal(a.historical_records[0].mass_unit,'t');assert.equal(a.scientific_qualification,'NOT_ESTABLISHED');
+assert.equal(a.action_authority,false);assert.ok(!JSON.stringify(a).includes(raw.toString('base64')));assert.deepEqual(project(input),a);
+const v2={...v1,fact_id:fact('asset_inputs_',season.season_id,'asset-inputs-second'),occurred_at:'2026-12-13T13:00:00.000Z',intent:{request_id:'asset-inputs-second',seed:{...seed,maturity_system:'TEST_ONLY system',maturity_value:'TEST_ONLY class'}}};
+const revised={...seasonal,item:{...seasonal.item,current:v2,versions:[v1,v2]}};
+assert.throws(()=>project({...input,seasonal:revised}),/SOURCE_VERSION_CHANGED/);
+assert.deepEqual(project({...input,mode:'REPLAY',seasonal:revised}),a);
+const b=project({...input,seasonal:{...revised,fact_id:v2.fact_id}});
+assert.notEqual(b.input_sha256,a.input_sha256);assert.equal(b.seed.maturity_value,'TEST_ONLY class');assert.equal(b.scientific_qualification,'NOT_ESTABLISHED');
+assert.throws(()=>project({...input,seasonal:{...seasonal,scope:{...scope,field_id:'other'}}}),/SOURCE_SCOPE_MISMATCH/);
+assert.throws(()=>project({...input,decision_cutoff:'2026-12-13T12:15:00.000Z'}),/SOURCE_AFTER_CUTOFF/);
+assert.throws(()=>project({...input,seasonal:{...seasonal,fact_id:'missing'}}),/EXACT_SOURCE_VERSION_MISSING/);
+const bad=structuredClone(input);bad.seasonal.item.versions[0].intent.seed.original.base64=Buffer.from('tampered').toString('base64');
+assert.throws(()=>project(bad),/ORIGINAL_HASH_MISMATCH/);
+assert.throws(()=>project({...input,historical:[{...history,item:{...history.item,season:{...past,status:'ACTIVE'}}}]}),/HISTORICAL_SEASON_NOT_PRIOR/);
+assert.throws(()=>project({...input,historical:[history,history]}),/HISTORICAL_SELECTION_DUPLICATE/);
+const absent=project({program,decision_cutoff:cutoff});assert.equal(absent.seed,null);assert.equal(absent.seasonal_ref,null);assert.deepEqual(absent.historical_records,[]);
+const withoutSeed=project({...input,seasonal:{...seasonal,fact_id:null,item:{...seasonal.item,current:null,versions:[]}}});assert.equal(withoutSeed.seed,null);assert.equal(withoutSeed.historical_records.length,1);
+assert.throws(()=>project({...input,seasonal:{...seasonal,fact_id:null}}),/SOURCE_VERSION_CHANGED/);
+console.log(JSON.stringify({node:process.version,test_only:true,fixture_only:true,real_pg_read:false,scientific_evaluation:false,assertions:'PASS',initial:a,revision:b,absent},null,2));
