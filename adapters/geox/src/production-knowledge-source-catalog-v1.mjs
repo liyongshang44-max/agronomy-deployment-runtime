@@ -136,7 +136,7 @@ export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,
  if(!field||!/^[a-f0-9]{64}$/.test(boundary_sha256??''))return unresolved('FIELD_BOUNDARY_INVALID_OR_MISSING');
  if(!Array.isArray(features)||!features.length||features.length>1000)return unresolved('CBS_AGRICULTURAL_REGION_FEATURES_UNAVAILABLE');
  if(typeof dataset_updated_at!=='string'||!Number.isFinite(Date.parse(dataset_updated_at))||typeof retrieved_at!=='string'||!Number.isFinite(Date.parse(retrieved_at))||Date.parse(dataset_updated_at)>Date.parse(retrieved_at))return unresolved('CBS_AGRICULTURAL_REGION_SOURCE_METADATA_INVALID');
- const candidates=features.filter(f=>f?.type==='Feature'&&String(f.properties?.jaarcode)==='2026'&&f.properties?.rubriek==='landbouwgebied'&&/^LB\d{4}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
+ const candidates=features.filter(f=>f?.type==='Feature'&&String(f.properties?.jaarcode)==='2026'&&/^LB[A-Z0-9]{2,8}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
  if(!candidates.length)return unresolved('CBS_2026_AGRICULTURAL_REGION_NOT_AVAILABLE');
  const matches=candidates.filter(f=>fullyContained(field,geometryPolygons(f.geometry)));
  if(matches.length!==1)return unresolved(matches.length?'FIELD_BOUNDARY_INTERSECTS_MULTIPLE_AGRICULTURAL_REGIONS':'NO_SINGLE_AGRICULTURAL_REGION_CONTAINS_FIELD');
