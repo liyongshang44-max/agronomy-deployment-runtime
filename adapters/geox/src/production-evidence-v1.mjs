@@ -109,13 +109,15 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
  // Method identities are routing keys already used by the existing P2
  // declaration reader; they do not establish laboratory or sample validity.
  const support=r=>id(r.sample_id)&&day(r.sampled_on)&&r.sampled_on<=cutoff.slice(0,10)&&Number.isFinite(r.value)&&r.value>=0;
- const matching=(analyte,method,unit,depth)=>rows.filter(r=>support(r)&&r.analyte===analyte&&r.method===method&&r.unit===unit&&r.depth_top_cm===0&&r.depth_bottom_cm===depth);
- const n30=matching('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',30),n60=matching('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',60);
+ const matching=(analyte,method,unit,depth)=>rows.filter(r=>support(r)&&r.analyte===analyte&&(Array.isArray(method)?method.includes(r.method):r.method===method)&&r.unit===unit&&r.depth_top_cm===0&&r.depth_bottom_cm===depth);
+ const nminMethods=['NMIN_CACL2_0_01M','NMIN_KCL_1M'];
+ const n30=matching('nmin_n',nminMethods,'kg_N/ha',30),n60=matching('nmin_n',nminMethods,'kg_N/ha',60);
  const pa=matching('p_al','P_AL','mg_P2O5/100g_dry_soil',10),pc=matching('p_cacl2','P_CACL2','mg_P/kg_dry_soil',10),kc=matching('k_cacl2','K_CACL2','mg_K/kg_dry_soil',10);
  const sameSupport=(a,b)=>a.sample_id===b.sample_id&&a.sampled_on===b.sampled_on&&a.depth_top_cm===b.depth_top_cm&&a.depth_bottom_cm===b.depth_bottom_cm;
  const state=r=>r.length===1?'DECLARED_METHOD_MATCH':r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH';
+ const nminState=r=>r.length===1?'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED':r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH';
  const pkPair=pa.length===1&&pc.length===1&&sameSupport(pa[0],pc[0]);
- const soil_methods={nmin_0_30_cm:state(n30),nmin_0_60_cm:state(n60),p_al_p_cacl2_0_10_cm:pkPair?'DECLARED_METHOD_PAIR_MATCH':pa.length>1||pc.length>1?'AMBIGUOUS_SUPPORT':pa.length===1&&pc.length===1?'DIFFERENT_SAMPLE_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH',k_cacl2_0_10_cm:state(kc)};
+ const soil_methods={nmin_0_30_cm:nminState(n30),nmin_0_60_cm:nminState(n60),p_al_p_cacl2_0_10_cm:pkPair?'DECLARED_METHOD_PAIR_MATCH':pa.length>1||pc.length>1?'AMBIGUOUS_SUPPORT':pa.length===1&&pc.length===1?'DIFFERENT_SAMPLE_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH',k_cacl2_0_10_cm:state(kc)};
  const product=evidence.product_type,maize=p.crop_code==='CORN',grain=maize&&product==='GRAIN_MAIZE',silage=maize&&product==='SILAGE_MAIZE',nl=region?.country_code==='NL';
  const seed=evidence.seed,seedLabel=seed?.source_kind==='RETAINED_ORIGINAL'&&hex(seed.original_sha256)&&seed.original_sha256===evidence.seasonal_ref?.original_sha256&&id(evidence.seasonal_ref?.fact_id)&&label(seed.variety_name)&&label(seed.supplier)&&label(seed.lot_code);
  const maturity=seedLabel&&seed.maturity_system==='FAO'&&/^[0-9]{3}$/.test(seed.maturity_value??'');
@@ -126,7 +128,7 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
  const missing={
   system:[...(!region?['SAVED_BOUNDARY_REGION_HINT']:[]),...(!nl||!grain?['LOCAL_CROP_AND_PRODUCT_KNOWLEDGE']:[]),'INDEPENDENT_SOURCE_RIGHTS_AND_EXACT_VERSION','LOCAL_METHOD_AND_SITE_APPLICABILITY'],
   sowing:[...(!seedLabel?['RETAINED_SEED_LABEL_VARIETY_LOT_SUPPLIER']:[]),...(!maturity?['EXACT_SEED_MATURITY_CLASS']:[]),'FIELD_TEXTURE_AND_SEEDBED_CONDITIONS','SEED_DEPTH_TEMPERATURE_AND_FORECAST_WINDOW'],
-  nitrogen:[...(n30.length===1||n60.length===1?[]:['MATCHING_NMIN_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE','NMIN_METHOD_CROSSWALK_TO_CBGV_NMIN','EFFECTIVE_N_CREDITS_AND_MANURE_HISTORY'],
+  nitrogen:[...(n30.length===1||n60.length===1?[]:['MATCHING_NMIN_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE','NMIN_METHOD_PROFILE_TO_CBGV_NMIN','EFFECTIVE_N_CREDITS_AND_MANURE_HISTORY'],
   phosphorus_potassium:[...(!pkPair?['PAIRED_P_AL_AND_P_CACL2_SAME_SUPPORT']:[]),...(kc.length===1?[]:['K_CACL2_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_AND_PLACEMENT_SPECIFIC_LEDGER',...(grain?['GRAIN_SPECIFIC_K_DOSE_CALIBRATION']:[])],
   irrigation:['EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT']
  };

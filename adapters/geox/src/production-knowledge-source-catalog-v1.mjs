@@ -12,7 +12,10 @@ const CBGV=Object.freeze({
  attribution:'Commissie Bemesting Grasland en Voedergewassen, Adviesbasis bemesting grasland en voedergewassen, version 2024 (last modified April 2024).',
  source_content_sha256:null,source_bytes_retained:false,
  domains:Object.freeze({
-  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:[],method_crosswalk_status:'NOT_ESTABLISHED',method_crosswalk_required:'NMIN_CACL2_0_01M_TO_CBGV_NMIN',consumer_scope:{nitrogen:['GRAIN_MAIZE']}}),
+  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:[],method_profiles:method_profiles:[
+  {id:'EUROFINS_NMIN_1M_KCL',lab:'Eurofins Agro, Wageningen',extractant:'1 M KCl',analytes:'NO3-N + NH4-N',output:'kg_N/ha',source_id:'WUR-RIETRA-2024-APPLSCI-4998',source_url:'https://edepot.wur.nl/670654#page=12',source_locator:'Appendix A, Table A1',license:'CC BY 4.0',evidence_scope:'NL_LAB_METHOD_REPORTED_NOT_CBGV_EQUIVALENCE'},
+  {id:'WUR_CBLB_NMIN_0_01M_CACL2',lab:'WUR-CBLB, Wageningen',extractant:'0.01 M CaCl2',sample_condition:'FRESH_SOIL',soil_solution_ratio:'1:10 m/v',analytes:'NO3-N + NH4-N',measurement:'SFA',output:'kg_N/ha',source_id:'WUR-RIETRA-2024-APPLSCI-4998',source_url:'https://edepot.wur.nl/670654#page=12',source_locator:'Appendix A, Table A1 footnote',license:'CC BY 4.0',evidence_scope:'NL_RESEARCH_METHOD_REPORTED_NOT_CBGV_EQUIVALENCE'}
+ ],method_crosswalk_status:'NOT_ESTABLISHED',method_crosswalk_required:'NMIN_METHOD_PROFILE_TO_CBGV_NMIN',consumer_scope:{nitrogen:['GRAIN_MAIZE']}}),
   phosphorus_potassium:Object.freeze({locator:'section 3.3.1, table 3-6 (row P, no broadcast); table 3-7 (60 kg P2O5/ha broadcast, not consumed); section 3.4, table 3-10 (K)',methods:['P_AL','P_CACL2','K_CACL2'],consumer_scope:{phosphorus:['GRAIN_MAIZE','SILAGE_MAIZE'],potassium:['SILAGE_MAIZE'],grain_potassium:'GRAIN_SPECIFIC_K_DOSE_CALIBRATION_REQUIRED'}})
  })
 });
