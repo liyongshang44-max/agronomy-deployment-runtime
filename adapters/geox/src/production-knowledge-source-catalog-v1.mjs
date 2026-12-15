@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {GEOX_NMIN_METHOD_PROFILES_V1,GEOX_CBGV_NMIN_TARGET_METHOD_V1,GEOX_CBGV_NMIN_HISTORICAL_METHOD_REFERENCE_V1,resolveGeoxNminMethodProfileV1} from './nl-maize-n-method-profiles-v1.mjs';
 
 const stable=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
 const digest=v=>createHash('sha256').update(stable(v)).digest('hex');
@@ -12,10 +13,7 @@ const CBGV=Object.freeze({
  attribution:'Commissie Bemesting Grasland en Voedergewassen, Adviesbasis bemesting grasland en voedergewassen, version 2024 (last modified April 2024).',
  source_content_sha256:null,source_bytes_retained:false,
  domains:Object.freeze({
-  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:['NMIN_CACL2_0_01M','NMIN_KCL_1M'],method_profiles:[
-  {id:'WUR_CBLB_NMIN_0_01M_CACL2',code:'NMIN_CACL2_0_01M',lab:'WUR-CBLB, Wageningen',extractant:'0.01 M CaCl2',sample_condition:'FRESH_SOIL',soil_to_extractant_ratio:'1:10 m/v',analytes:['NO3-N','NH4-N'],measurement:'SFA',output_unit:'NOT_SPECIFIED_IN_SOURCE',demonstrated_depths_cm:[],source_id:'WUR-RIETRA-2024-APPLSCI-4998',source_version:'2024',source_url:'https://edepot.wur.nl/670654#page=12',source_locator:'Appendix A, Table A1 footnote',source_license:'CC BY 4.0',crosswalk_status:'NOT_ESTABLISHED'},
-  {id:'EUROFINS_NMIN_1M_KCL',code:'NMIN_KCL_1M',lab:'Eurofins Agro, Wageningen',extractant:'1 M KCl',sample_condition:'NOT_SPECIFIED_IN_SOURCE',soil_to_extractant_ratio:'NOT_SPECIFIED_IN_SOURCE',analytes:['NO3-N','NH4-N'],measurement:'NOT_SPECIFIED_IN_SOURCE',output_unit:'kg_N/ha',demonstrated_depths_cm:[90],source_id:'WUR-RIETRA-2024-APPLSCI-4998',source_version:'2024',source_url:'https://edepot.wur.nl/670654#page=12',source_locator:'Appendix A, Table A1',source_license:'CC BY 4.0',crosswalk_status:'NOT_ESTABLISHED'}
- ],method_crosswalk_status:'NOT_ESTABLISHED',target_method_profile:{id:'CBGV_2024_MAIZE_NMIN',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',source_locator:'section 3.2 table 3-5 and notes',analytes:['NO3-N','NH4-N'],output_unit:'kg_N/ha',required_depths_cm:[30,60],extraction_method:'NOT_SPECIFIED_IN_2024_EDITION',crosswalk_status:'NOT_ESTABLISHED'},historical_method_reference:{id:'CBGV_2013_NMIN_CACL2_1V_SOIL_2V_EXTRACT',source_id:'CBGV-ADVIESBASIS-2013',source_url:'https://edepot.wur.nl/174248',source_locator:'Appendix II, Nmin analysis prescription',extractant:'0.01 M CaCl2',soil_to_extractant_ratio:'1:2 v/v',measurement:'SPECTROPHOTOMETRIC',status:'HISTORICAL_REFERENCE_NOT_CURRENT_2024_EQUIVALENCE'},consumer_scope:{nitrogen:['GRAIN_MAIZE']}}),
+  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:GEOX_NMIN_METHOD_PROFILES_V1.map(x=>x.code),method_profiles:GEOX_NMIN_METHOD_PROFILES_V1,method_crosswalk_status:'NOT_ESTABLISHED',target_method_profile:GEOX_CBGV_NMIN_TARGET_METHOD_V1,historical_method_reference:GEOX_CBGV_NMIN_HISTORICAL_METHOD_REFERENCE_V1,consumer_scope:{nitrogen:['GRAIN_MAIZE']}}),
   phosphorus_potassium:Object.freeze({locator:'section 3.3.1, table 3-6 (row P, no broadcast); table 3-7 (60 kg P2O5/ha broadcast, not consumed); section 3.4, table 3-10 (K)',methods:['P_AL','P_CACL2','K_CACL2'],consumer_scope:{phosphorus:['GRAIN_MAIZE','SILAGE_MAIZE'],potassium:['SILAGE_MAIZE'],grain_potassium:'GRAIN_SPECIFIC_K_DOSE_CALIBRATION_REQUIRED'}})
  })
 });
@@ -82,10 +80,6 @@ export function resolveGeoxProductionKnowledgeV1({country_code=null,agricultural
  return {...result,catalog_sha256:digest(result)};
 }
 
-export function resolveGeoxNminMethodProfileV1(method_code){
- const profile=CBGV.domains.nitrogen.method_profiles.find(x=>x.code===method_code);
- return profile?{...profile,profile_sha256:digest(profile)}:null;
-}
 const geometryPolygons=g=>{
  if(!g||!['Polygon','MultiPolygon'].includes(g.type)||!Array.isArray(g.coordinates))return null;
  const polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;
