@@ -12,7 +12,7 @@ const CBGV=Object.freeze({
  attribution:'Commissie Bemesting Grasland en Voedergewassen, Adviesbasis bemesting grasland en voedergewassen, version 2024 (last modified April 2024).',
  source_content_sha256:null,source_bytes_retained:false,
  domains:Object.freeze({
-  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:['NMIN_CACL2_0_01M']}),
+  nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:['NMIN_CACL2_0_01M'],consumer_scope:{nitrogen:['GRAIN_MAIZE']}}),
   phosphorus_potassium:Object.freeze({locator:'section 3.3.1, table 3-6 (row P, no broadcast); table 3-7 (60 kg P2O5/ha broadcast, not consumed); section 3.4, table 3-10 (K)',methods:['P_AL','P_CACL2','K_CACL2'],consumer_scope:{phosphorus:['GRAIN_MAIZE','SILAGE_MAIZE'],potassium:['SILAGE_MAIZE'],grain_potassium:'GRAIN_SPECIFIC_K_DOSE_CALIBRATION_REQUIRED'}})
  })
 });
