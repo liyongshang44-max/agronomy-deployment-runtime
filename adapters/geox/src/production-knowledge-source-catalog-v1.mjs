@@ -33,7 +33,7 @@ const WUR_HANDBOOK=Object.freeze({
 });
 const CBGV_HASH=digest(CBGV),KWS_HASH=digest(KWS),WUR_HASH=digest(WUR_HANDBOOK);
 const CBS_AGRICULTURAL_REGIONS=Object.freeze({
- id:'CBS-AGRICULTURAL-REGIONS-2026',version:'2026',
+ id:'CBS-AGRICULTURAL-REGIONS-OGC',version:'2016-present',
  publisher:'Statistics Netherlands (CBS) via PDOK',
  url:'https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/landbouwgebied_gegeneraliseerd/items',
  metadata_url:'https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/landbouwgebied_gegeneraliseerd?f=json',
@@ -136,12 +136,14 @@ export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,
  if(!field||!/^[a-f0-9]{64}$/.test(boundary_sha256??''))return unresolved('FIELD_BOUNDARY_INVALID_OR_MISSING');
  if(!Array.isArray(features)||!features.length||features.length>1000)return unresolved('CBS_AGRICULTURAL_REGION_FEATURES_UNAVAILABLE');
  if(typeof dataset_updated_at!=='string'||!Number.isFinite(Date.parse(dataset_updated_at))||new Date(dataset_updated_at).toISOString()!==dataset_updated_at||dataset_updated_at!==CBS_AGRICULTURAL_REGIONS.source_updated_at||typeof retrieved_at!=='string'||!Number.isFinite(Date.parse(retrieved_at))||Date.parse(dataset_updated_at)>Date.parse(retrieved_at))return unresolved('CBS_AGRICULTURAL_REGION_SOURCE_METADATA_INVALID');
- const candidates=features.filter(f=>f?.type==='Feature'&&String(f.properties?.jaarcode)==='2026'&&/^LB[A-Z0-9]{2,8}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
- if(!candidates.length)return unresolved('CBS_2026_AGRICULTURAL_REGION_NOT_AVAILABLE');
- const matches=candidates.filter(f=>fullyContained(field,geometryPolygons(f.geometry)));
+ const candidates=features.filter(f=>f?.type==='Feature'&&/^\\d{4}$/.test(String(f.properties?.jaarcode??''))&&Number(f.properties.jaarcode)<=2026&&/^LB[A-Z0-9]{2,8}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
+ if(!candidates.length)return unresolved('CBS_AGRICULTURAL_REGION_NOT_AVAILABLE');
+ const latestYear=Math.max(...candidates.map(f=>Number(f.properties.jaarcode)));
+ const latestCandidates=candidates.filter(f=>Number(f.properties.jaarcode)===latestYear);
+ const matches=latestCandidates.filter(f=>fullyContained(field,geometryPolygons(f.geometry)));
  if(matches.length!==1)return unresolved(matches.length?'FIELD_BOUNDARY_INTERSECTS_MULTIPLE_AGRICULTURAL_REGIONS':'NO_SINGLE_AGRICULTURAL_REGION_CONTAINS_FIELD');
  const f=matches[0],props={statcode:f.properties.statcode,statnaam:f.properties.statnaam,jaarcode:String(f.properties.jaarcode),rubriek:f.properties.rubriek};
  const source_content_sha256=digest({properties:props,geometry:f.geometry});
- const body={status:'MATCHED',country_code:'NL',agricultural_region_code:props.statcode,agricultural_region_name:props.statnaam,source_id:CBS_AGRICULTURAL_REGIONS.id,source_version:CBS_AGRICULTURAL_REGIONS.version,source_url:CBS_AGRICULTURAL_REGIONS.url,source_license:CBS_AGRICULTURAL_REGIONS.license,source_updated_at:dataset_updated_at,retrieved_at,source_manifest_sha256:CBS_REGION_HASH,source_content_sha256,boundary_sha256,spatial_relation:'FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION',geometry_semantics:CBS_AGRICULTURAL_REGIONS.geometry_semantics,scientific_qualification:'NOT_ESTABLISHED',action_authority:false};
+ const body={status:'MATCHED',country_code:'NL',agricultural_region_code:props.statcode,agricultural_region_name:props.statnaam,source_id:CBS_AGRICULTURAL_REGIONS.id,source_version:String(latestYear),source_url:CBS_AGRICULTURAL_REGIONS.url,source_license:CBS_AGRICULTURAL_REGIONS.license,source_updated_at:dataset_updated_at,retrieved_at,source_manifest_sha256:CBS_REGION_HASH,source_content_sha256,boundary_sha256,spatial_relation:'FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION',geometry_semantics:CBS_AGRICULTURAL_REGIONS.geometry_semantics,scientific_qualification:'NOT_ESTABLISHED',action_authority:false};
  return {...body,resolution_sha256:digest(body)};
 }
