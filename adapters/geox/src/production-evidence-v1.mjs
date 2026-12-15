@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import {resolveGeoxProductionKnowledgeV1} from './production-knowledge-source-catalog-v1.mjs';
+import {resolveGeoxProductionKnowledgeV1,resolveGeoxNminMethodProfileV1} from './production-knowledge-source-catalog-v1.mjs';
 
 // Consume only server-resolved records from the existing authorized Manager readers.
 // This projection is not an authorizer, an ADR evaluation, or a new persistence layer.
@@ -94,10 +94,20 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
  if(boundary!==null){
   need(keys.every(k=>boundary[k]===p[k])&&hex(boundary.boundary_sha256)&&typeof boundary.boundary_version==='string'&&/^\d+$/.test(boundary.boundary_version),'KNOWLEDGE_BOUNDARY_MISMATCH');
   boundary_ref={ref:'boundary:'+boundary.boundary_version,sha256:boundary.boundary_sha256};
-  const h=boundary.region_hint;
-  if(h!=null){
-   need(/^[A-Z]{2}$/.test(h.country_code??'')&&hex(h.source_sha256)&&h.semantics==='COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY'&&h.scientific_qualification==='NOT_ESTABLISHED'&&h.action_authority===false,'KNOWLEDGE_REGION_HINT_INVALID');
-   region={country_code:h.country_code,source_sha256:h.source_sha256};
+  const rr=boundary.region_resolution;
+  if(rr?.status==='MATCHED'){
+   const {resolution_sha256,...resolutionBody}=rr;
+   need(rr.country_code==='NL'&&/^LB\\d{4}$/.test(rr.agricultural_region_code??'')&&label(rr.agricultural_region_name)&&
+    rr.source_id==='CBS-AGRICULTURAL-REGIONS-2026'&&rr.source_version==='2026'&&rr.source_license==='CC BY 4.0'&&
+    rr.boundary_sha256===boundary.boundary_sha256&&hex(rr.source_content_sha256)&&hex(rr.source_manifest_sha256)&&
+    rr.spatial_relation==='FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION'&&
+    rr.scientific_qualification==='NOT_ESTABLISHED'&&rr.action_authority===false&&
+    digest(resolutionBody)===resolution_sha256,'KNOWLEDGE_REGION_RESOLUTION_INVALID');
+   region={country_code:'NL',agricultural_region_code:rr.agricultural_region_code,agricultural_region_name:rr.agricultural_region_name,
+    source_id:rr.source_id,source_version:rr.source_version,source_url:rr.source_url,source_license:rr.source_license,
+    source_sha256:rr.source_content_sha256,source_manifest_sha256:rr.source_manifest_sha256,boundary_sha256:rr.boundary_sha256};
+  }else if(rr!==null&&rr!==undefined){
+   need(rr.status==='NOT_RESOLVED'&&rr.scientific_qualification==='NOT_ESTABLISHED'&&rr.action_authority===false,'KNOWLEDGE_REGION_RESOLUTION_INVALID');
   }
  }
  let rows=[],report_ref=null;
@@ -115,18 +125,20 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
  const pa=matching('p_al','P_AL','mg_P2O5/100g_dry_soil',10),pc=matching('p_cacl2','P_CACL2','mg_P/kg_dry_soil',10),kc=matching('k_cacl2','K_CACL2','mg_K/kg_dry_soil',10);
  const sameSupport=(a,b)=>a.sample_id===b.sample_id&&a.sampled_on===b.sampled_on&&a.depth_top_cm===b.depth_top_cm&&a.depth_bottom_cm===b.depth_bottom_cm;
  const state=r=>r.length===1?'DECLARED_METHOD_MATCH':r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH';
- const nminState=r=>r.length===1?'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED':r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH';
+ const nminState=r=>r.length!==1?(r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH'):
+  resolveGeoxNminMethodProfileV1(r[0].method)?'DECLARED_METHOD_PROFILE_MATCH_CROSSWALK_REQUIRED':'UNRECOGNIZED_METHOD_PROFILE';
  const pkPair=pa.length===1&&pc.length===1&&sameSupport(pa[0],pc[0]);
- const soil_methods={nmin_0_30_cm:nminState(n30),nmin_0_60_cm:nminState(n60),p_al_p_cacl2_0_10_cm:pkPair?'DECLARED_METHOD_PAIR_MATCH':pa.length>1||pc.length>1?'AMBIGUOUS_SUPPORT':pa.length===1&&pc.length===1?'DIFFERENT_SAMPLE_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH',k_cacl2_0_10_cm:state(kc)};
+ const nmin_method_profiles=[...new Map([...n30,...n60].map(r=>[r.method,resolveGeoxNminMethodProfileV1(r.method)]).filter(([,v])=>v).map(([k,v])=>[k,v])).values()];
+ const soil_methods={nmin_0_30_cm:nminState(n30),nmin_0_60_cm:nminState(n60),nmin_method_profiles,p_al_p_cacl2_0_10_cm:pkPair?'DECLARED_METHOD_PAIR_MATCH':pa.length>1||pc.length>1?'AMBIGUOUS_SUPPORT':pa.length===1&&pc.length===1?'DIFFERENT_SAMPLE_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH',k_cacl2_0_10_cm:state(kc)};
  const product=evidence.product_type,maize=p.crop_code==='CORN',grain=maize&&product==='GRAIN_MAIZE',silage=maize&&product==='SILAGE_MAIZE',nl=region?.country_code==='NL';
  const seed=evidence.seed,seedLabel=seed?.source_kind==='RETAINED_ORIGINAL'&&hex(seed.original_sha256)&&seed.original_sha256===evidence.seasonal_ref?.original_sha256&&id(evidence.seasonal_ref?.fact_id)&&label(seed.variety_name)&&label(seed.supplier)&&label(seed.lot_code);
  const maturity=seedLabel&&seed.maturity_system==='FAO'&&/^[0-9]{3}$/.test(seed.maturity_value??'');
- const knowledgeCatalog=resolveGeoxProductionKnowledgeV1({country_code:region?.country_code??null,crop_code:p.crop_code,product_type:product});
+ const knowledgeCatalog=resolveGeoxProductionKnowledgeV1({country_code:region?.country_code??null,agricultural_region_code:region?.agricultural_region_code??null,agricultural_region_name:region?.agricultural_region_name??null,crop_code:p.crop_code,product_type:product});
  const source_routes=knowledgeCatalog.routes;
  // Report independent missing facts rather than asking the manager to compute
  // rates or to prepare a source package. No assumed zero credit or sample instant.
  const missing={
-  system:[...(!region?['SAVED_BOUNDARY_REGION_HINT']:[]),...(!nl||!grain?['LOCAL_CROP_AND_PRODUCT_KNOWLEDGE']:[]),'INDEPENDENT_SOURCE_RIGHTS_AND_EXACT_VERSION','LOCAL_METHOD_AND_SITE_APPLICABILITY'],
+  system:[...(!region?['SAVED_BOUNDARY_AGRICULTURAL_REGION']:[]),...(!nl||!grain?['LOCAL_CROP_AND_PRODUCT_KNOWLEDGE']:[]),'INDEPENDENT_SOURCE_RIGHTS_AND_EXACT_VERSION','LOCAL_METHOD_AND_SITE_APPLICABILITY'],
   sowing:[...(!seedLabel?['RETAINED_SEED_LABEL_VARIETY_LOT_SUPPLIER']:[]),...(!maturity?['EXACT_SEED_MATURITY_CLASS']:[]),'FIELD_TEXTURE_AND_SEEDBED_CONDITIONS','SEED_DEPTH_TEMPERATURE_AND_FORECAST_WINDOW'],
   nitrogen:[...(n30.length===1||n60.length===1?[]:['MATCHING_NMIN_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE','NMIN_METHOD_PROFILE_TO_CBGV_NMIN','EFFECTIVE_N_CREDITS_AND_MANURE_HISTORY'],
   phosphorus_potassium:[...(!pkPair?['PAIRED_P_AL_AND_P_CACL2_SAME_SUPPORT']:[]),...(kc.length===1?[]:['K_CACL2_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_AND_PLACEMENT_SPECIFIC_LEDGER',...(grain?['GRAIN_SPECIFIC_K_DOSE_CALIBRATION']:[])],
