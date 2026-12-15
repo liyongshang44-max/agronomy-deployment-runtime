@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { projectGeoxProductionEvidenceV1 as project, matchGeoxProductionKnowledgeV1 as match } from './production-evidence-v1.mjs';
+import { resolveGeoxAgriculturalRegionV1 } from './production-knowledge-source-catalog-v1.mjs';
 
 // Isolated inputs in the shape of GEOX@a5a3470d manager_native_commands_v1.fixture.ts.
 // Not field observations, not a PG run, and not a new scientific evaluation.
@@ -42,7 +43,11 @@ assert.throws(()=>project({...input,seasonal:{...seasonal,fact_id:null}}),/SOURC
 console.log(JSON.stringify({node:process.version,test_only:true,fixture_only:true,real_pg_read:false,scientific_evaluation:false,assertions:'PASS',initial:a,revision:b,absent},null,2));
 
  // The current routing helper does not mutate the old immutable projection.
-const br={...scope,boundary_version:'42',boundary_sha256:sha('boundary'),region_hint:{country_code:'NL',source_sha256:sha('region-source'),semantics:'COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false}};
+const fieldGeometry={type:'Polygon',coordinates:[[[4.0,52.0],[4.01,52.0],[4.01,52.01],[4.0,52.01],[4.0,52.0]]]};
+const regionFeature={type:'Feature',properties:{jaarcode:2026,rubriek:'landbouwgebied',statcode:'LB3005',statnaam:'Westelijke Zandgronden'},geometry:{type:'Polygon',coordinates:[[[3.9,51.9],[4.1,51.9],[4.1,52.1],[3.9,52.1],[3.9,51.9]]]}};
+const regionResolution=resolveGeoxAgriculturalRegionV1({field_geometry:fieldGeometry,boundary_sha256:sha('boundary'),features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+assert.equal(regionResolution.status,'MATCHED');assert.equal(regionResolution.agricultural_region_code,'LB3005');
+const br={...scope,boundary_version:'42',boundary_sha256:sha('boundary'),geometry:fieldGeometry,region_resolution:regionResolution};
 const cr=(analyte,method,unit,value,depth_bottom_cm,sample_id='sample-1')=>({analyte,method,unit,value,depth_top_cm:0,depth_bottom_cm,sample_id,sampled_on:'2026-12-01'});
 const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
 const report=(candidates,revision=1)=>({scope,report:{metadata:{document_id:'fixture-report',revision,confirmation_fact_id:'confirmation-'+revision,boundary_sha256:br.boundary_sha256,original_sha256:sha('report-'+revision),candidate_sha256:sha(canon(candidates)),confirmed_at:'2026-12-13T13:00:00.000Z',authority_ceiling:'MANAGER_CONFIRMED_REPORT_ASSERTION_ONLY'},candidates}});
@@ -54,9 +59,9 @@ assert.equal(routed.source_routes.nitrogen.status,'METHOD_CROSSWALK_REQUIRED');
 assert.equal(routed.source_routes.nitrogen.method_crosswalk_status,'NOT_ESTABLISHED');
 assert.equal(routed.source_routes.nitrogen.method_crosswalk_required,'NMIN_METHOD_PROFILE_TO_CBGV_NMIN');
 assert.equal(routed.source_routes.nitrogen.method_profiles.length,2);
-assert.equal(routed.source_routes.nitrogen.method_profiles[0].extractant,'1 M KCl');
-assert.equal(routed.source_routes.nitrogen.method_profiles[1].soil_solution_ratio,'1:10 m/v');
-assert.equal(routed.source_routes.nitrogen.method_profiles[1].license,'CC BY 4.0');
+assert.equal(routed.source_routes.nitrogen.method_profiles.find(x=>x.code==='NMIN_KCL_1M').extractant,'1 M KCl');
+assert.equal(routed.source_routes.nitrogen.method_profiles.find(x=>x.code==='NMIN_CACL2_0_01M').soil_to_extractant_ratio,'1:10 m/v');
+assert.equal(routed.source_routes.nitrogen.method_profiles.find(x=>x.code==='NMIN_CACL2_0_01M').source_license,'CC BY 4.0');
 assert.ok(routed.missing.nitrogen.includes('NMIN_METHOD_PROFILE_TO_CBGV_NMIN'));
 assert.equal(routed.source_routes.nitrogen.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
 assert.equal(routed.source_routes.nitrogen.source_url,'https://edepot.wur.nl/413891');
@@ -64,16 +69,23 @@ assert.equal(routed.source_routes.phosphorus_potassium.source_rights,'ADVICE_REU
 assert.equal(routed.source_routes.sowing.status,'SOURCE_RIGHTS_NOT_ESTABLISHED');
 assert.equal(routed.knowledge_catalog.excluded_sources[0].rights_status,'PRIOR_WRITTEN_PERMISSION_REQUIRED');
 assert.equal(routed.knowledge_catalog.source_artifact_status,'SOURCE_URL_AND_EDITION_PINNED_RAW_BYTES_NOT_RETAINED');
-assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED');
+assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PROFILE_MATCH_CROSSWALK_REQUIRED');
 const kclRouted=route({soil_report:report([{...n,method:'NMIN_KCL_1M'},pa,pc,k])});
-assert.equal(kclRouted.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED');
+assert.equal(kclRouted.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PROFILE_MATCH_CROSSWALK_REQUIRED');
 assert.equal(routed.soil_methods.p_al_p_cacl2_0_10_cm,'DECLARED_METHOD_PAIR_MATCH');
 assert.ok(routed.missing.sowing.includes('EXACT_SEED_MATURITY_CLASS'));
 assert.ok(routed.missing.nitrogen.includes('REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE'));
 assert.equal(routed.action_authority,false);assert.deepEqual(route(),routed);
 assert.equal(route({boundary:null,soil_report:null}).source_routes.sowing.status,'REGION_UNRESOLVED');
-const outside=route({boundary:{...br,region_hint:{...br.region_hint,country_code:'US'}}});
-assert.equal(outside.source_routes.sowing.reference,null);assert.equal(outside.source_routes.nitrogen.status,'LOCAL_SOURCE_DISCOVERY_REQUIRED');
+const outsideResolution=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[0,0],[0.01,0],[0.01,0.01],[0,0.01],[0,0]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+assert.equal(outsideResolution.status,'NOT_RESOLVED');
+const outside=route({boundary:{...br,region_resolution:outsideResolution}});
+assert.equal(outside.region,null);assert.equal(outside.source_routes.sowing.reference,null);assert.equal(outside.source_routes.nitrogen.status,'REGION_UNRESOLVED');
+const coarseOnly=route({boundary:{...br,region_resolution:null,region_hint:{country_code:'NL',source_sha256:sha('region-source'),semantics:'COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false}}});
+assert.equal(coarseOnly.region,null);assert.equal(coarseOnly.source_routes.nitrogen.status,'REGION_UNRESOLVED');
+const crossing=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[4.09,52],[4.11,52],[4.11,52.01],[4.09,52.01],[4.09,52]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+assert.equal(crossing.status,'NOT_RESOLVED');assert.equal(crossing.reason,'NO_SINGLE_AGRICULTURAL_REGION_CONTAINS_FIELD');
+assert.throws(()=>route({boundary:{...br,region_resolution:{...regionResolution,boundary_sha256:sha('other')}}}),/KNOWLEDGE_REGION_RESOLUTION_INVALID/);
 const wrong=route({soil_report:report([{...n,method:'KCL_1M'},pa,{...pc,sample_id:'different'},k],2)});
 assert.equal(wrong.soil_methods.nmin_0_30_cm,'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH');assert.equal(wrong.soil_methods.p_al_p_cacl2_0_10_cm,'DIFFERENT_SAMPLE_SUPPORT');
 assert.notEqual(wrong.routing_sha256,routed.routing_sha256);assert.equal(wrong.report_ref.revision,2);
