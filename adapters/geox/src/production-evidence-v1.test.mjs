@@ -49,7 +49,7 @@ const report=(candidates,revision=1)=>({scope,report:{metadata:{document_id:'fix
 const n=cr('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',40,30),pa=cr('p_al','P_AL','mg_P2O5/100g_dry_soil',30,10),pc=cr('p_cacl2','P_CACL2','mg_P/kg_dry_soil',1,10),k=cr('k_cacl2','K_CACL2','mg_K/kg_dry_soil',60,10);
 const route=(over={})=>match({program,evidence:a,boundary:br,soil_report:report([n,pa,pc,k]),...over});
 const routed=route();
-assert.equal(routed.source_routes.sowing.reference,'ADR#241/a1fd2ff8ee3f7f45322df8cc89e8acbfc2867e5d');
+assert.equal(routed.source_routes.sowing.reference,'ADR#241/d005531d924278d8358644acf776760cfacdb235');
 assert.equal(routed.source_routes.nitrogen.status,'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY');
 assert.equal(routed.source_routes.nitrogen.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
 assert.equal(routed.source_routes.nitrogen.source_url,'https://edepot.wur.nl/413891');

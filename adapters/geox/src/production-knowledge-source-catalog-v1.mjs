@@ -51,7 +51,7 @@ export function resolveGeoxProductionKnowledgeV1({country_code=null,crop_code=nu
  const silage=nl&&product_type==='SILAGE_MAIZE';
  const regionStatus=!country?'REGION_UNRESOLVED':!nl?'LOCAL_SOURCE_DISCOVERY_REQUIRED':'EXISTING_NL_MAIZE_REFERENCE_DOMAIN';
  const routes={
-  sowing:route(nl?'SOURCE_RIGHTS_NOT_ESTABLISHED':regionStatus,nl?'ADR#241/a1fd2ff8ee3f7f45322df8cc89e8acbfc2867e5d':null,nl?KWS:null,null),
+  sowing:route(nl?'SOURCE_RIGHTS_NOT_ESTABLISHED':regionStatus,nl?'ADR#241/d005531d924278d8358644acf776760cfacdb235':null,nl?KWS:null,null),
   nitrogen:route(grain?'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY':!country?'REGION_UNRESOLVED':nl?'PRODUCT_SCOPE_NOT_SUPPORTED':'LOCAL_SOURCE_DISCOVERY_REQUIRED',grain?'ADR#243/525a5228d53ce33f34300e4fc5c7855326162298':null,grain?CBGV:null,CBGV.domains.nitrogen),
   phosphorus_potassium:route(nl?'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY':regionStatus,nl?'ADR#244/af10c1263187c21243a2894a8485dc48df0a6ba0':null,nl?CBGV:null,CBGV.domains.phosphorus_potassium),
   irrigation:{status:'EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT_REQUIRED',reference:'ADR#242/e143403b49929b3e2f97dfc862bc35a74b183edd',source_rights:'NOT_APPLICABLE_TO_MCFT_SOURCE_PAIR',scientific_applicability:'NOT_ESTABLISHED',action_authority:false,production_eligible:false}
