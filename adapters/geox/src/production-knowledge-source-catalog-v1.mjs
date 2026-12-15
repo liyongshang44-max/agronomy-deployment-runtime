@@ -8,12 +8,12 @@ const CBGV=Object.freeze({
  id:'CBGV-MAIZE-ADVICE-BASIS',version:'2024',publisher:'Commissie Bemesting Grasland en Voedergewassen',
  url:'https://edepot.wur.nl/413891',last_modified:'2024-04',last_reviewed:'2024-04',
  rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',
- rights_basis:'CBGV 2024 colophon: reuse of the advice is permitted when the source is explicitly cited.',
+ rights_basis:'CBGV 2024 colophon: reuse of the advice is permitted when the source is explicitly cited.',rights_locator:'Colophon, page 4',
  attribution:'Commissie Bemesting Grasland en Voedergewassen, Adviesbasis bemesting grasland en voedergewassen, version 2024 (last modified April 2024).',
  source_content_sha256:null,source_bytes_retained:false,
  domains:Object.freeze({
   nitrogen:Object.freeze({locator:'section 3.2, table 3-5 and notes',methods:['NMIN_CACL2_0_01M']}),
-  phosphorus_potassium:Object.freeze({locator:'section 3.3, table 3-6 and notes; section 3.4, table 3-10 and notes',methods:['P_AL','P_CACL2','K_CACL2']})
+  phosphorus_potassium:Object.freeze({locator:'section 3.3.1, table 3-6 (row P, no broadcast); table 3-7 (60 kg P2O5/ha broadcast, not consumed); section 3.4, table 3-10 (K)',methods:['P_AL','P_CACL2','K_CACL2'],consumer_scope:{phosphorus:['GRAIN_MAIZE','SILAGE_MAIZE'],potassium:['SILAGE_MAIZE'],grain_potassium:'GRAIN_SPECIFIC_K_DOSE_CALIBRATION_REQUIRED'}})
  })
 });
 const KWS=Object.freeze({
@@ -54,7 +54,7 @@ export function resolveGeoxProductionKnowledgeV1({country_code=null,crop_code=nu
   sowing:route(nl?'SOURCE_RIGHTS_NOT_ESTABLISHED':regionStatus,nl?'ADR#241/d005531d924278d8358644acf776760cfacdb235':null,nl?KWS:null,null),
   nitrogen:route(grain?'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY':!country?'REGION_UNRESOLVED':nl?'PRODUCT_SCOPE_NOT_SUPPORTED':'LOCAL_SOURCE_DISCOVERY_REQUIRED',grain?'ADR#243/525a5228d53ce33f34300e4fc5c7855326162298':null,grain?CBGV:null,CBGV.domains.nitrogen),
   phosphorus_potassium:route(nl?'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY':regionStatus,nl?'ADR#244/5c3dd09526a0c7ac74784a819241c64892e0fa8f':null,nl?CBGV:null,CBGV.domains.phosphorus_potassium),
-  irrigation:{status:'EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT_REQUIRED',reference:'ADR#242/e143403b49929b3e2f97dfc862bc35a74b183edd',source_rights:'NOT_APPLICABLE_TO_MCFT_SOURCE_PAIR',scientific_applicability:'NOT_ESTABLISHED',action_authority:false,production_eligible:false}
+  irrigation:{status:'EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT_REQUIRED',reference:'ADR#242/e143403b49929b3e2f97dfc862bc35a74b183edd',source_id:null,source_url:null,source_locator:null,source_rights:'NOT_APPLICABLE_TO_MCFT_SOURCE_PAIR',source_rights_basis:null,source_rights_locator:null,source_attribution:null,source_manifest_sha256:null,source_content_sha256:null,source_bytes_retained:false,consumer_scope:null,scientific_applicability:'NOT_ESTABLISHED',action_authority:false,production_eligible:false}
  };
  const result={
   catalog_version:GEOX_PRODUCTION_KNOWLEDGE_CATALOG_VERSION,country_code:country,crop_code,product_type,
