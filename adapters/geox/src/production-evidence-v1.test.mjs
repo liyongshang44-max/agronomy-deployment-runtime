@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { projectGeoxProductionEvidenceV1 as project } from './production-evidence-v1.mjs';
+import { projectGeoxProductionEvidenceV1 as project, matchGeoxProductionKnowledgeV1 as match } from './production-evidence-v1.mjs';
 
 // Isolated inputs in the shape of GEOX@a5a3470d manager_native_commands_v1.fixture.ts.
 // Not field observations, not a PG run, and not a new scientific evaluation.
@@ -40,3 +40,33 @@ const absent=project({program,decision_cutoff:cutoff});assert.equal(absent.seed,
 const withoutSeed=project({...input,seasonal:{...seasonal,fact_id:null,item:{...seasonal.item,current:null,versions:[]}}});assert.equal(withoutSeed.seed,null);assert.equal(withoutSeed.historical_records.length,1);
 assert.throws(()=>project({...input,seasonal:{...seasonal,fact_id:null}}),/SOURCE_VERSION_CHANGED/);
 console.log(JSON.stringify({node:process.version,test_only:true,fixture_only:true,real_pg_read:false,scientific_evaluation:false,assertions:'PASS',initial:a,revision:b,absent},null,2));
+
+ // The current routing helper does not mutate the old immutable projection.
+const br={...scope,boundary_version:'42',boundary_sha256:sha('boundary'),region_hint:{country_code:'NL',source_sha256:sha('region-source'),semantics:'COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false}};
+const cr=(analyte,method,unit,value,depth_bottom_cm,sample_id='sample-1')=>({analyte,method,unit,value,depth_top_cm:0,depth_bottom_cm,sample_id,sampled_on:'2026-12-01'});
+const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
+const report=(candidates,revision=1)=>({scope,report:{metadata:{document_id:'fixture-report',revision,confirmation_fact_id:'confirmation-'+revision,boundary_sha256:br.boundary_sha256,original_sha256:sha('report-'+revision),candidate_sha256:sha(canon(candidates)),confirmed_at:'2026-12-13T13:00:00.000Z',authority_ceiling:'MANAGER_CONFIRMED_REPORT_ASSERTION_ONLY'},candidates}});
+const n=cr('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',40,30),pa=cr('p_al','P_AL','mg_P2O5/100g_dry_soil',30,10),pc=cr('p_cacl2','P_CACL2','mg_P/kg_dry_soil',1,10),k=cr('k_cacl2','K_CACL2','mg_K/kg_dry_soil',60,10);
+const route=(over={})=>match({program,evidence:a,boundary:br,soil_report:report([n,pa,pc,k]),...over});
+const routed=route();
+assert.equal(routed.source_routes.sowing.reference,'ADR#241/c3bb3f79969a6b3949c2b7b9fbeb4065bd577989');
+assert.equal(routed.source_routes.nitrogen.status,'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY');
+assert.equal(routed.source_routes.nitrogen.source_rights,'NOT_ESTABLISHED');
+assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_MATCH');
+assert.equal(routed.soil_methods.p_al_p_cacl2_0_10_cm,'DECLARED_METHOD_PAIR_MATCH');
+assert.ok(routed.missing.sowing.includes('EXACT_SEED_MATURITY_CLASS'));
+assert.ok(routed.missing.nitrogen.includes('REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE'));
+assert.equal(routed.action_authority,false);assert.deepEqual(route(),routed);
+assert.equal(route({boundary:null,soil_report:null}).source_routes.sowing.status,'REGION_UNRESOLVED');
+const outside=route({boundary:{...br,region_hint:{...br.region_hint,country_code:'US'}}});
+assert.equal(outside.source_routes.sowing.reference,null);assert.equal(outside.source_routes.nitrogen.status,'LOCAL_SOURCE_DISCOVERY_REQUIRED');
+const wrong=route({soil_report:report([{...n,method:'KCL_1M'},pa,{...pc,sample_id:'different'},k],2)});
+assert.equal(wrong.soil_methods.nmin_0_30_cm,'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH');assert.equal(wrong.soil_methods.p_al_p_cacl2_0_10_cm,'DIFFERENT_SAMPLE_SUPPORT');
+assert.notEqual(wrong.routing_sha256,routed.routing_sha256);assert.equal(wrong.report_ref.revision,2);
+assert.equal(route({soil_report:report([n,{...n,sample_id:'duplicate'},pa,pc,k])}).soil_methods.nmin_0_30_cm,'AMBIGUOUS_SUPPORT');
+assert.equal(route({soil_report:null}).report_ref,null);
+assert.throws(()=>route({boundary:{...br,field_id:'other'}}),/KNOWLEDGE_BOUNDARY_MISMATCH/);
+assert.throws(()=>route({soil_report:{...report([n]),scope:{...scope,field_id:'other'}}}),/KNOWLEDGE_REPORT_MISMATCH/);
+assert.throws(()=>route({evidence:{...a,seed:null}}),/KNOWLEDGE_EVIDENCE_INVALID/);
+assert.deepEqual(project(input),a);
+console.log('ADR_CURRENT_KNOWLEDGE_SOURCE_ROUTING_TEST_ONLY=PASS');

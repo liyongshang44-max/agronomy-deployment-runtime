@@ -76,3 +76,67 @@ export function projectGeoxProductionEvidenceV1({program, decision_cutoff, mode=
   const result={scope,program_id:p.program_id,program_fact_id:program.fact_id,season_id:p.season_id,decision_cutoff,crop_code:p.crop_code,product_type:p.targets?.yield_target_basis?.product_type??null,seasonal_ref,seed,historical_records:records,semantics:'MANAGER_DECLARED_INPUT_TRACE_ONLY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
   return {...result,input_sha256:digest(result)};
 }
+
+// Current source-discovery routing over the existing #240 projection and the
+// already implemented #241/#243/#244 method domains. No new knowledge release,
+// source-use grant, method equivalence, site applicability or measure authority.
+// The caller supplies the independently authorized PG boundary and confirmed
+// report read; neither a coarse country hint nor a confirmed report qualifies it.
+// Keep this separate from the immutable production evidence digest and old Basis replay.
+export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,soil_report=null}={}){
+ const p=program?.payload,cutoff=evidence?.decision_cutoff;
+ need(p&&program.source==='manager/field-program/v1'&&p.status==='DRAFT'&&keys.every(k=>id(p[k])&&evidence?.scope?.[k]===p[k])&&id(program.fact_id)&&id(p.program_id)&&id(p.season_id)&&id(p.crop_code)&&instant(cutoff)&&instant(program.occurred_at)&&program.occurred_at<=cutoff&&evidence.program_fact_id===program.fact_id&&evidence.program_id===p.program_id&&evidence.season_id===p.season_id&&evidence.crop_code===p.crop_code&&evidence.product_type===(p.targets?.yield_target_basis?.product_type??null),'KNOWLEDGE_PROGRAM_EVIDENCE_MISMATCH');
+ const {input_sha256,...body}=evidence;
+ need(digest(body)===input_sha256&&evidence.semantics==='MANAGER_DECLARED_INPUT_TRACE_ONLY'&&evidence.test_only===true&&evidence.action_authority===false,'KNOWLEDGE_EVIDENCE_INVALID');
+ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ let region=null,boundary_ref=null;
+ if(boundary!==null){
+  need(keys.every(k=>boundary[k]===p[k])&&hex(boundary.boundary_sha256)&&typeof boundary.boundary_version==='string'&&/^\d+$/.test(boundary.boundary_version),'KNOWLEDGE_BOUNDARY_MISMATCH');
+  boundary_ref={ref:'boundary:'+boundary.boundary_version,sha256:boundary.boundary_sha256};
+  const h=boundary.region_hint;
+  if(h!=null){
+   need(/^[A-Z]{2}$/.test(h.country_code??'')&&hex(h.source_sha256)&&h.semantics==='COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY'&&h.scientific_qualification==='NOT_ESTABLISHED'&&h.action_authority===false,'KNOWLEDGE_REGION_HINT_INVALID');
+   region={country_code:h.country_code,source_sha256:h.source_sha256};
+  }
+ }
+ let rows=[],report_ref=null;
+ if(soil_report!==null){
+  const m=soil_report.report?.metadata,c=soil_report.report?.candidates;
+  need(boundary_ref&&keys.every(k=>soil_report.scope?.[k]===p[k])&&m?.boundary_sha256===boundary_ref.sha256&&m.authority_ceiling==='MANAGER_CONFIRMED_REPORT_ASSERTION_ONLY'&&id(m.confirmation_fact_id)&&id(m.document_id)&&Number.isSafeInteger(m.revision)&&m.revision>0&&hex(m.original_sha256)&&hex(m.candidate_sha256)&&instant(m.confirmed_at)&&m.confirmed_at<=cutoff&&Array.isArray(c)&&c.length>0&&c.length<=100&&digest(c)===m.candidate_sha256,'KNOWLEDGE_REPORT_MISMATCH');
+  rows=c;report_ref={ref:m.confirmation_fact_id,sha256:m.candidate_sha256,document_id:m.document_id,revision:m.revision,original_sha256:m.original_sha256};
+ }
+ // Method identities are routing keys already used by the existing P2
+ // declaration reader; they do not establish laboratory or sample validity.
+ const support=r=>id(r.sample_id)&&day(r.sampled_on)&&r.sampled_on<=cutoff.slice(0,10)&&Number.isFinite(r.value)&&r.value>=0;
+ const matching=(analyte,method,unit,depth)=>rows.filter(r=>support(r)&&r.analyte===analyte&&r.method===method&&r.unit===unit&&r.depth_top_cm===0&&r.depth_bottom_cm===depth);
+ const n30=matching('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',30),n60=matching('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',60);
+ const pa=matching('p_al','P_AL','mg_P2O5/100g_dry_soil',10),pc=matching('p_cacl2','P_CACL2','mg_P/kg_dry_soil',10),kc=matching('k_cacl2','K_CACL2','mg_K/kg_dry_soil',10);
+ const sameSupport=(a,b)=>a.sample_id===b.sample_id&&a.sampled_on===b.sampled_on&&a.depth_top_cm===b.depth_top_cm&&a.depth_bottom_cm===b.depth_bottom_cm;
+ const state=r=>r.length===1?'DECLARED_METHOD_MATCH':r.length>1?'AMBIGUOUS_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH';
+ const pkPair=pa.length===1&&pc.length===1&&sameSupport(pa[0],pc[0]);
+ const soil_methods={nmin_0_30_cm:state(n30),nmin_0_60_cm:state(n60),p_al_p_cacl2_0_10_cm:pkPair?'DECLARED_METHOD_PAIR_MATCH':pa.length>1||pc.length>1?'AMBIGUOUS_SUPPORT':pa.length===1&&pc.length===1?'DIFFERENT_SAMPLE_SUPPORT':'MISSING_OR_METHOD_UNIT_DEPTH_MISMATCH',k_cacl2_0_10_cm:state(kc)};
+ const product=evidence.product_type,maize=p.crop_code==='CORN',grain=maize&&product==='GRAIN_MAIZE',silage=maize&&product==='SILAGE_MAIZE',nl=region?.country_code==='NL';
+ const seed=evidence.seed,seedLabel=seed?.source_kind==='RETAINED_ORIGINAL'&&hex(seed.original_sha256)&&seed.original_sha256===evidence.seasonal_ref?.original_sha256&&id(evidence.seasonal_ref?.fact_id)&&label(seed.variety_name)&&label(seed.supplier)&&label(seed.lot_code);
+ const maturity=seedLabel&&seed.maturity_system==='FAO'&&/^[0-9]{3}$/.test(seed.maturity_value??'');
+ const sources={
+  sowing:{ref:'ADR#241/c3bb3f79969a6b3949c2b7b9fbeb4065bd577989',eligible:grain},
+  nitrogen:{ref:'ADR#243/01e5a8892dd021e2b3e5138c6e3fb7552679a625',eligible:grain},
+  phosphorus_potassium:{ref:'ADR#244/32fc5b6d552efdf90d0f082fe470c6e7681f44d1',eligible:grain||silage}
+ };
+ const source_routes=Object.fromEntries(Object.entries(sources).map(([k,v])=>[k,{
+  status:!region?'REGION_UNRESOLVED':!nl||!v.eligible?'LOCAL_SOURCE_DISCOVERY_REQUIRED':'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY',
+  reference:nl&&v.eligible?v.ref:null,
+  source_rights:'NOT_ESTABLISHED',scientific_applicability:'NOT_ESTABLISHED'
+ }]));
+ // Report independent missing facts rather than asking the manager to compute
+ // rates or to prepare a source package. No assumed zero credit or sample instant.
+ const missing={
+  system:[...(!region?['SAVED_BOUNDARY_REGION_HINT']:[]),...(!nl||!grain?['LOCAL_CROP_AND_PRODUCT_KNOWLEDGE']:[]),'INDEPENDENT_SOURCE_RIGHTS_AND_EXACT_VERSION','LOCAL_METHOD_AND_SITE_APPLICABILITY'],
+  sowing:[...(!seedLabel?['RETAINED_SEED_LABEL_VARIETY_LOT_SUPPLIER']:[]),...(!maturity?['EXACT_SEED_MATURITY_CLASS']:[]),'FIELD_TEXTURE_AND_SEEDBED_CONDITIONS','SEED_DEPTH_TEMPERATURE_AND_FORECAST_WINDOW'],
+  nitrogen:[...(n30.length===1||n60.length===1?[]:['MATCHING_NMIN_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE','EFFECTIVE_N_CREDITS_AND_MANURE_HISTORY'],
+  phosphorus_potassium:[...(!pkPair?['PAIRED_P_AL_AND_P_CACL2_SAME_SUPPORT']:[]),...(kc.length===1?[]:['K_CACL2_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_AND_PLACEMENT_SPECIFIC_LEDGER',...(grain?['GRAIN_SPECIFIC_K_DOSE_CALIBRATION']:[])],
+  irrigation:['EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT']
+ };
+ const result={semantics:'CURRENT_KNOWLEDGE_SOURCE_ROUTING_ONLY',program_fact_id:program.fact_id,season_id:p.season_id,production_evidence_sha256:input_sha256,boundary_ref,region,report_ref,seed_fact_id:evidence.seasonal_ref?.fact_id??null,soil_methods,source_routes,missing,scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
+ return {...result,routing_sha256:digest(result)};
+}
