@@ -14,7 +14,7 @@ const catalogResult=run(catalogInput);
 assert.equal(catalogResult.source.rights_status,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
 assert.equal(catalogResult.status,'NOT_EVALUATED');
 assert.equal(catalogResult.reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
-const verifiedSite={...catalogSite,method_crosswalk_status:'VERIFIED',nmin_method_code:'NMIN_CACL2_0_01M'};
+const verifiedSite={...catalogSite,source_method_crosswalk_status:'VERIFIED',source_nmin_method_code:'NMIN_CACL2_0_01M'};
 const verifiedInput={...catalogInput,site:verifiedSite};
 assert.equal(run(verifiedInput).status,'REFERENCE_N_BUDGET');
 assert.equal(run({...catalogInput,site:{...catalogSite,source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED'}}).reason,'SOURCE_RIGHTS_NOT_ESTABLISHED');
