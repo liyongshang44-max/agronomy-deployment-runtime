@@ -14,6 +14,9 @@ const site={...ref('fixture-site'),region:'NL',reference_applicability:'REFERENC
 const seed_quality={...ref('fixture-quality'),lot_code:'fixture-lot',seed_label_sha256:labelHash,seeds_per_package:50000,field_emergence_fraction:0.9,thousand_seed_mass_g:300};
 const condition={...ref('fixture-forecast'),evidence_kind:'ISOLATED_FIXTURE',start:'2027-04-15T08:00:00.000Z',end:'2027-04-15T12:00:00.000Z',valid_until:'2027-04-15T18:00:00.000Z',depth_cm:3.5,soil_temperature_c:11,previous_soil_temperature_c:10,seedbed_fine:true,trafficable:true,moist_seed_zone:true,no_frost_risk:true,no_rain_access_risk:true};
 const input={test_only:true,program,evidence:evidence(raw),site,seed_quality,conditions:[condition]};
+const catalogSite={...site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED_FOR_COMMERCIAL_USE'};
+const rightsHold=evaluate({...input,site:catalogSite});assert.equal(rightsHold.status,'NOT_EVALUATED');assert.ok(rightsHold.reasons.includes('SOURCE_RIGHTS_NOT_ESTABLISHED'));assert.equal(rightsHold.source_rights_status,'REUSE_RIGHTS_NOT_ESTABLISHED_FOR_COMMERCIAL_USE');
+const unsupported=evaluate({...input,site:{...catalogSite,source_rights_status:'LOCAL_SOURCE_DISCOVERY_REQUIRED'}});assert.ok(unsupported.reasons.includes('LOCAL_SOWING_SOURCE_NOT_CATALOGUED'));
 const warm=evaluate(input);
 assert.equal(warm.status,'REFERENCE_CANDIDATE');assert.deepEqual(warm.grain_option_range_seeds_per_ha,[85000,90000]);assert.deepEqual(warm.depth_range_cm,[3,4]);assert.equal(warm.measure.seed_rate_seeds_per_ha,87500);assert.equal(warm.measure.depth_cm,3.5);
 assert.deepEqual(warm.seed_requirements,{seeds:8750000,packages:175,mass_kg:2625,expected_established_plants_per_ha:78750});assert.equal(warm.candidate_windows.length,1);assert.equal(warm.action_authority,false);assert.equal(warm.scientific_qualification,'NOT_ESTABLISHED');
