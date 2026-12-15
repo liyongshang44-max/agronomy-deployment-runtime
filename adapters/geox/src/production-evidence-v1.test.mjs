@@ -50,7 +50,10 @@ const n=cr('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',40,30),pa=cr('p_al','P_AL','mg_
 const route=(over={})=>match({program,evidence:a,boundary:br,soil_report:report([n,pa,pc,k]),...over});
 const routed=route();
 assert.equal(routed.source_routes.sowing.reference,'ADR#241/d005531d924278d8358644acf776760cfacdb235');
-assert.equal(routed.source_routes.nitrogen.status,'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY');
+assert.equal(routed.source_routes.nitrogen.status,'METHOD_CROSSWALK_REQUIRED');
+assert.equal(routed.source_routes.nitrogen.method_crosswalk_status,'NOT_ESTABLISHED');
+assert.equal(routed.source_routes.nitrogen.method_crosswalk_required,'NMIN_CACL2_0_01M_TO_CBGV_NMIN');
+assert.ok(routed.missing.nitrogen.includes('NMIN_METHOD_CROSSWALK_TO_CBGV_NMIN'));
 assert.equal(routed.source_routes.nitrogen.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
 assert.equal(routed.source_routes.nitrogen.source_url,'https://edepot.wur.nl/413891');
 assert.equal(routed.source_routes.phosphorus_potassium.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
