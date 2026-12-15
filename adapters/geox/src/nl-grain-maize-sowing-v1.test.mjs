@@ -16,6 +16,7 @@ const condition={...ref('fixture-forecast'),evidence_kind:'ISOLATED_FIXTURE',sta
 const input={test_only:true,program,evidence:evidence(raw),site,seed_quality,conditions:[condition]};
 const catalogSite={...site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED_FOR_COMMERCIAL_USE'};
 const rightsHold=evaluate({...input,site:catalogSite});assert.equal(rightsHold.status,'NOT_EVALUATED');assert.ok(rightsHold.reasons.includes('SOURCE_RIGHTS_NOT_ESTABLISHED'));assert.equal(rightsHold.source_rights_status,'REUSE_RIGHTS_NOT_ESTABLISHED_FOR_COMMERCIAL_USE');
+const unresolved=evaluate({...input,site:{...catalogSite,source_rights_status:'REGION_UNRESOLVED'}});assert.ok(unresolved.reasons.includes('REGION_UNRESOLVED'));
 const unsupported=evaluate({...input,site:{...catalogSite,source_rights_status:'LOCAL_SOURCE_DISCOVERY_REQUIRED'}});assert.ok(unsupported.reasons.includes('LOCAL_SOWING_SOURCE_NOT_CATALOGUED'));
 const warm=evaluate(input);
 assert.equal(warm.status,'REFERENCE_CANDIDATE');assert.deepEqual(warm.grain_option_range_seeds_per_ha,[85000,90000]);assert.deepEqual(warm.depth_range_cm,[3,4]);assert.equal(warm.measure.seed_rate_seeds_per_ha,87500);assert.equal(warm.measure.depth_cm,3.5);
