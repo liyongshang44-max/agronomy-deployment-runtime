@@ -14,7 +14,7 @@ const round=v=>Math.round(v*1e6)/1e6;
 const ref=(v,p,t)=>v&&keys.every(k=>v.scope?.[k]===p[k])&&v.season_id===p.season_id&&text(v.fact_id)&&/^[a-f0-9]{64}$/.test(v.content_sha256)&&time(v.issued_at)&&v.issued_at<=t;
 const identity=v=>({fact_id:v.fact_id,content_sha256:v.content_sha256});
 export function evaluateNlMaizeNReferenceV1({test_only,program,evidence,site=null,history=null,soil=null,credits=null,stage=null,fertilizer=null}={}){
- const catalogSite=site?.source_catalog_version==='GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1';
+ const catalogSite=['GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1','GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V2'].includes(site?.source_catalog_version);
  const base={test_only:true,source:{...source,...(catalogSite?{rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',attribution:'Commissie Bemesting Grasland en Voedergewassen, Adviesbasis bemesting grasland en voedergewassen, version 2024 (last modified April 2024).'}:{})},scientific_qualification:'NOT_ESTABLISHED',action_authority:false,measures:[],nutrient:'N',phosphorus:null,potassium:null};
  const stop=(reason,missing_inputs=[])=>({...base,status:'NOT_EVALUATED',reason,missing_inputs});
  if(test_only!==true)return stop('TEST_ONLY_REQUIRED');
@@ -30,6 +30,7 @@ export function evaluateNlMaizeNReferenceV1({test_only,program,evidence,site=nul
   if(!profile)return stop('NMIN_METHOD_PROFILE_UNRECOGNIZED',['NMIN_METHOD_PROFILE']);
   const advertised=Array.isArray(site.source_method_profiles)?site.source_method_profiles.find(x=>x?.code===soil.method):null;
   if(!advertised||advertised.profile_sha256!==profile.profile_sha256)return stop('NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG',['SOURCE_METHOD_PROFILE']);
+  if(soil?.method_profile_id!==profile.id||soil?.method_profile_sha256!==profile.profile_sha256)return stop('NMIN_METHOD_PROFILE_NOT_BOUND_TO_REPORT',['SOIL_REPORT_METHOD_PROFILE']);
   // A caller-supplied VERIFIED string cannot create a scientific crosswalk.
   // Only a pinned ADR method profile with independent crosswalk evidence can.
   if(profile.crosswalk_status!=='VERIFIED'||!(/^[a-f0-9]{64}$/.test(profile.crosswalk_evidence_sha256??'')))

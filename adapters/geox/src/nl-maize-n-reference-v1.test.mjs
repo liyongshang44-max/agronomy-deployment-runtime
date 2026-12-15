@@ -11,17 +11,20 @@ const mk=(id,{scope:_scope,season_id:_season,fact_id:_fact,issued_at:_issued,con
 const input={test_only:true,program,evidence,site:mk('site',{region:'NL',reference_applicability:'MAIZE_BROADCAST_REFERENCE_CONFIRMED'}),stage:mk('stage',{phase:'PRE_SOWING'}),history:mk('history',{prior_slurry_m3_ha_year:50,representative_history:true}),soil:mk('soil',{analyte:'NMIN_N',unit:'kg_N/ha',depth_top_cm:0,depth_bottom_cm:30,value:40,sampled_at:t,timing_support:'SHORTLY_BEFORE_SOWING',representative:true}),credits:mk('credits',{basis:'BROADCAST_EQUIVALENT_EFFECTIVE_N_KG_HA',excludes_sampled_n:true,complete:true,residual_n_kg_ha:10,other_committed_effective_n_kg_ha:20}),fertilizer:mk('fertilizer',{form:'MINERAL_SINGLE_N',n_mass_pct:27,p2o5_mass_pct:0,k2o_mass_pct:0,effective_n_fraction:1})};
 const catalogProfiles=['NMIN_CACL2_0_01M','NMIN_KCL_1M'].map(resolveGeoxNminMethodProfileV1);
 const catalogSite={...input.site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',source_url:'https://edepot.wur.nl/413891',source_method_profiles:catalogProfiles};
-const catalogInput={...input,site:catalogSite,soil:{...input.soil,method:'NMIN_CACL2_0_01M'}};
+const cacl2Profile=resolveGeoxNminMethodProfileV1('NMIN_CACL2_0_01M');
+const catalogInput={...input,site:catalogSite,soil:{...input.soil,method:'NMIN_CACL2_0_01M',method_profile_id:cacl2Profile.id,method_profile_sha256:cacl2Profile.profile_sha256}};
 const catalogResult=run(catalogInput);
 assert.equal(catalogResult.source.rights_status,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
 assert.equal(catalogResult.status,'NOT_EVALUATED');
 assert.equal(catalogResult.reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
 const verifiedSite={...catalogSite,source_method_crosswalk_status:'VERIFIED',source_nmin_method_code:'NMIN_CACL2_0_01M'};
 const verifiedInput={...catalogInput,site:verifiedSite};
-assert.equal(run(verifiedInput).status,'REFERENCE_N_BUDGET');
+assert.equal(run(verifiedInput).reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
 assert.equal(run({...catalogInput,site:{...catalogSite,source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED'}}).reason,'SOURCE_RIGHTS_NOT_ESTABLISHED');
 assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'KCL_1M'}}).reason,'NMIN_METHOD_PROFILE_UNRECOGNIZED');
-assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'NMIN_KCL_1M'}}).reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
+const kclProfile=resolveGeoxNminMethodProfileV1('NMIN_KCL_1M');
+assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'NMIN_KCL_1M',method_profile_id:kclProfile.id,method_profile_sha256:kclProfile.profile_sha256}}).reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
+assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method_profile_sha256:'0'.repeat(64)}}).reason,'NMIN_METHOD_PROFILE_NOT_BOUND_TO_REPORT');
 assert.equal(run({...verifiedInput,site:{...verifiedSite,source_method_profiles:catalogProfiles.map(x=>x.code==='NMIN_CACL2_0_01M'?{...x,profile_sha256:'0'.repeat(64)}:x)}}).reason,'NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG');
 assert.equal(run(input).source.rights_status,undefined); // exact legacy replay shape remains stable.
 const a=run(input);assert.deepEqual(a.remaining_effective_n_kg_ha,[110,110]);assert.equal(a.candidate.product_rate_kg_ha,407.407407);assert.deepEqual(a,run(input));
