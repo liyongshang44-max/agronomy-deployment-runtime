@@ -37,12 +37,13 @@ const CBS_AGRICULTURAL_REGIONS=Object.freeze({
  publisher:'Statistics Netherlands (CBS) via PDOK',
  url:'https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/landbouwgebied_gegeneraliseerd/items',
  metadata_url:'https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections/landbouwgebied_gegeneraliseerd?f=json',
- source_updated_at:'2026-01-27T10:38:01Z',license:'CC BY 4.0',
+ source_updated_at:'2026-01-27T10:38:01.000Z',license:'CC BY 4.0',
  definition:'CBS agricultural regions: 66 groups of adjacent municipalities, classification established in 1991',
  geometry_semantics:'GENERALIZED_STATISTICAL_REGION_NOT_PARCEL_BOUNDARY',
  source_bytes_retained:false
 });
 const CBS_REGION_HASH=digest(CBS_AGRICULTURAL_REGIONS);
+export const GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1=Object.freeze({...CBS_AGRICULTURAL_REGIONS,source_manifest_sha256:CBS_REGION_HASH});
 const route=(status,reference,source,domain)=>({
  status,reference,source_id:source?.id??null,source_version:source?.version??null,
  source_url:source?.url??null,source_locator:domain?.locator??null,
@@ -134,7 +135,7 @@ export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,
  const field=geometryPolygons(field_geometry);
  if(!field||!/^[a-f0-9]{64}$/.test(boundary_sha256??''))return unresolved('FIELD_BOUNDARY_INVALID_OR_MISSING');
  if(!Array.isArray(features)||!features.length||features.length>1000)return unresolved('CBS_AGRICULTURAL_REGION_FEATURES_UNAVAILABLE');
- if(typeof dataset_updated_at!=='string'||!Number.isFinite(Date.parse(dataset_updated_at))||typeof retrieved_at!=='string'||!Number.isFinite(Date.parse(retrieved_at)))return unresolved('CBS_AGRICULTURAL_REGION_SOURCE_METADATA_INVALID');
+ if(typeof dataset_updated_at!=='string'||!Number.isFinite(Date.parse(dataset_updated_at))||typeof retrieved_at!=='string'||!Number.isFinite(Date.parse(retrieved_at))||Date.parse(dataset_updated_at)>Date.parse(retrieved_at))return unresolved('CBS_AGRICULTURAL_REGION_SOURCE_METADATA_INVALID');
  const candidates=features.filter(f=>f?.type==='Feature'&&String(f.properties?.jaarcode)==='2026'&&f.properties?.rubriek==='landbouwgebied'&&/^LB\d{4}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
  if(!candidates.length)return unresolved('CBS_2026_AGRICULTURAL_REGION_NOT_AVAILABLE');
  const matches=candidates.filter(f=>fullyContained(field,geometryPolygons(f.geometry)));

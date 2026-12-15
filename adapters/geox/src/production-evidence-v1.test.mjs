@@ -45,7 +45,7 @@ console.log(JSON.stringify({node:process.version,test_only:true,fixture_only:tru
  // The current routing helper does not mutate the old immutable projection.
 const fieldGeometry={type:'Polygon',coordinates:[[[4.0,52.0],[4.01,52.0],[4.01,52.01],[4.0,52.01],[4.0,52.0]]]};
 const regionFeature={type:'Feature',properties:{jaarcode:2026,rubriek:'landbouwgebied',statcode:'LB3005',statnaam:'Westelijke Zandgronden'},geometry:{type:'Polygon',coordinates:[[[3.9,51.9],[4.1,51.9],[4.1,52.1],[3.9,52.1],[3.9,51.9]]]}};
-const regionResolution=resolveGeoxAgriculturalRegionV1({field_geometry:fieldGeometry,boundary_sha256:sha('boundary'),features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+const regionResolution=resolveGeoxAgriculturalRegionV1({field_geometry:fieldGeometry,boundary_sha256:sha('boundary'),features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-13T13:30:00.000Z'});
 assert.equal(regionResolution.status,'MATCHED');assert.equal(regionResolution.agricultural_region_code,'LB3005');
 const br={...scope,boundary_version:'42',boundary_sha256:sha('boundary'),geometry:fieldGeometry,region_resolution:regionResolution};
 const cr=(analyte,method,unit,value,depth_bottom_cm,sample_id='sample-1')=>({analyte,method,unit,value,depth_top_cm:0,depth_bottom_cm,sample_id,sampled_on:'2026-12-01'});
@@ -77,13 +77,13 @@ assert.ok(routed.missing.sowing.includes('EXACT_SEED_MATURITY_CLASS'));
 assert.ok(routed.missing.nitrogen.includes('REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE'));
 assert.equal(routed.action_authority,false);assert.deepEqual(route(),routed);
 assert.equal(route({boundary:null,soil_report:null}).source_routes.sowing.status,'REGION_UNRESOLVED');
-const outsideResolution=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[0,0],[0.01,0],[0.01,0.01],[0,0.01],[0,0]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+const outsideResolution=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[0,0],[0.01,0],[0.01,0.01],[0,0.01],[0,0]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-13T13:30:00.000Z'});
 assert.equal(outsideResolution.status,'NOT_RESOLVED');
 const outside=route({boundary:{...br,region_resolution:outsideResolution}});
 assert.equal(outside.region,null);assert.equal(outside.source_routes.sowing.reference,null);assert.equal(outside.source_routes.nitrogen.status,'REGION_UNRESOLVED');
 const coarseOnly=route({boundary:{...br,region_resolution:null,region_hint:{country_code:'NL',source_sha256:sha('region-source'),semantics:'COARSE_REGION_ROUTING_HINT_NOT_JURISDICTION_OR_AGRONOMIC_APPLICABILITY',scientific_qualification:'NOT_ESTABLISHED',action_authority:false}}});
 assert.equal(coarseOnly.region,null);assert.equal(coarseOnly.source_routes.nitrogen.status,'REGION_UNRESOLVED');
-const crossing=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[4.09,52],[4.11,52],[4.11,52.01],[4.09,52.01],[4.09,52]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-15T14:00:00.000Z'});
+const crossing=resolveGeoxAgriculturalRegionV1({field_geometry:{type:'Polygon',coordinates:[[[4.09,52],[4.11,52],[4.11,52.01],[4.09,52.01],[4.09,52]]]},boundary_sha256:br.boundary_sha256,features:[regionFeature],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-13T13:30:00.000Z'});
 assert.equal(crossing.status,'NOT_RESOLVED');assert.equal(crossing.reason,'NO_SINGLE_AGRICULTURAL_REGION_CONTAINS_FIELD');
 assert.throws(()=>route({boundary:{...br,region_resolution:{...regionResolution,boundary_sha256:sha('other')}}}),/KNOWLEDGE_REGION_RESOLUTION_INVALID/);
 const wrong=route({soil_report:report([{...n,method:'KCL_1M'},pa,{...pc,sample_id:'different'},k],2)});
