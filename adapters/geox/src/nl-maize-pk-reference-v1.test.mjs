@@ -9,6 +9,14 @@ const e={scope,program_id:'plan',program_fact_id:program.fact_id,season_id,decis
 const mk=(id,{scope:_s,season_id:_se,fact_id:_f,issued_at:_i,content_sha256:_h,...body})=>({scope,season_id,fact_id:id,issued_at:t,content_sha256:digest(body),...body});
 const soil=mk('lab-v1',{representative:true,depth_top_cm:0,depth_bottom_cm:10,sampled_at:t,p_al:{method:'P_AL',unit:'mg_P2O5/100g_dry_soil',value:30},p_cacl2:{method:'P_CACL2',unit:'mg_P/kg_dry_soil',value:1},k_cacl2:{method:'K_CACL2',unit:'mg_K/kg_dry_soil',value:60}});
 const input={test_only:true,program,evidence:{...e,input_sha256:digest(e)},site:mk('site',{region:'NL',reference_applicability:'NL_MAIZE_PK_METHOD_CONFIRMED'}),soil,inputs:mk('ledger',{complete:true,broadcast_p2o5_kg_ha:0,row_p2o5_kg_ha:5,total_row_n_kg_ha:20,committed_k2o_kg_ha:10}),grain_analysis:mk('grain',{product_type:'GRAIN_MAIZE',basis:'KG_OXIDE_PER_TONNE_DRY_GRAIN',applicable_to_target:true,stover_retained:true,p2o5_kg_t_dm:6,k2o_kg_t_dm:5}),p_fertilizer:mk('label',{product_label:'TEST_ONLY 46% P2O5',p2o5_mass_pct:46,n_mass_pct:0,k2o_mass_pct:0})};
+const catalogSite={...input.site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',source_url:'https://edepot.wur.nl/413891'};
+const catalogResult=run({...input,site:catalogSite});
+assert.equal(catalogResult.source.id,'CBGV-MAIZE-PK-2024');
+assert.equal(catalogResult.source.url,'https://edepot.wur.nl/413891');
+assert.equal(catalogResult.source.rights_status,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
+assert.deepEqual(catalogResult.phosphorus,input&&run({...input,site:catalogSite}).phosphorus);
+assert.equal(run({...input,site:{...catalogSite,source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED'}}).reason,'SOURCE_RIGHTS_NOT_ESTABLISHED');
+assert.equal(run(input).source.id,'NL-MAIZE-PK-REFERENCE'); // exact legacy replay path remains stable.
 const a=run(input);assert.equal(a.phosphorus.row_reference_no_broadcast_kg_p2o5_ha,25);assert.equal(a.phosphorus.remaining_row_kg_p2o5_ha,20);assert.equal(a.phosphorus.candidate.product_rate_kg_ha,43.478261);assert.equal(a.potassium.planned_grain_removal_kg_k2o_ha,42.5);assert.equal(a.potassium.grain_removal_balance_gap_kg_k2o_ha,32.5);assert.equal(a.potassium.grain_recommended_dose_kg_k2o_ha,null);
 const b=run({...input,soil:mk('lab-v2',{...soil,p_cacl2:{...soil.p_cacl2,value:3},k_cacl2:{...soil.k_cacl2,value:100}})});assert.equal(b.phosphorus.remaining_row_kg_p2o5_ha,13);assert.equal(b.refs.soil.fact_id,'lab-v2');assert.notEqual(a.result_sha256,b.result_sha256);
 assert.deepEqual(run(input),a);assert.equal(run({...input,soil:mk('wrong',{...soil,p_cacl2:{...soil.p_cacl2,method:'MEHLICH_3'}})}).phosphorus.candidate,null);assert.equal(run({...input,soil:mk('offgrid',{...soil,p_cacl2:{...soil.p_cacl2,value:1.3}})}).phosphorus.candidate,null);
