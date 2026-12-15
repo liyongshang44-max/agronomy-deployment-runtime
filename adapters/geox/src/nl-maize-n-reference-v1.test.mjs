@@ -12,9 +12,13 @@ const catalogSite={...input.site,source_catalog_version:'GEOX_PRODUCTION_KNOWLED
 const catalogInput={...input,site:catalogSite,soil:{...input.soil,method:'NMIN_CACL2_0_01M'}};
 const catalogResult=run(catalogInput);
 assert.equal(catalogResult.source.rights_status,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
-assert.equal(catalogResult.status,'REFERENCE_N_BUDGET');
+assert.equal(catalogResult.status,'NOT_EVALUATED');
+assert.equal(catalogResult.reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
+const verifiedSite={...catalogSite,method_crosswalk_status:'VERIFIED',nmin_method_code:'NMIN_CACL2_0_01M'};
+const verifiedInput={...catalogInput,site:verifiedSite};
+assert.equal(run(verifiedInput).status,'REFERENCE_N_BUDGET');
 assert.equal(run({...catalogInput,site:{...catalogSite,source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED'}}).reason,'SOURCE_RIGHTS_NOT_ESTABLISHED');
-assert.equal(run({...catalogInput,soil:{...catalogInput.soil,method:'KCL_1M'}}).reason,'NMIN_METHOD_NOT_APPLICABLE');
+assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'KCL_1M'}}).reason,'NMIN_METHOD_NOT_APPLICABLE');
 assert.equal(run(input).source.rights_status,undefined); // exact legacy replay shape remains stable.
 const a=run(input);assert.deepEqual(a.remaining_effective_n_kg_ha,[110,110]);assert.equal(a.candidate.product_rate_kg_ha,407.407407);assert.deepEqual(a,run(input));
 const b=run({...input,soil:mk('soil-v2',{...input.soil,value:60})});assert.deepEqual(b.remaining_effective_n_kg_ha,[90,90]);assert.notEqual(a.result_sha256,b.result_sha256);assert.equal(b.refs.soil.fact_id,'soil-v2');assert.notEqual(a.refs.soil.content_sha256,b.refs.soil.content_sha256);
