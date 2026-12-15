@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {evaluateNlMaizeNReferenceV1 as run} from './nl-maize-n-reference-v1.mjs';
+import {resolveGeoxNminMethodProfileV1} from './nl-maize-n-method-profiles-v1.mjs';
 const canon=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canon).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}';
 const digest=v=>createHash('sha256').update(canon(v)).digest('hex');
 const scope={tenant_id:'test-t',project_id:'test-p',group_id:'test-g',field_id:'test-f'},season_id='test-season',t='2026-12-14T00:00:00.000Z';
@@ -8,7 +9,8 @@ const program={source:'manager/field-program/v1',fact_id:'test-program-v1',occur
 const e={scope,program_id:'test-program',program_fact_id:program.fact_id,season_id,decision_cutoff:t,product_type:'GRAIN_MAIZE',test_only:true,action_authority:false,semantics:'MANAGER_DECLARED_INPUT_TRACE_ONLY'};const evidence={...e,input_sha256:digest(e)};
 const mk=(id,{scope:_scope,season_id:_season,fact_id:_fact,issued_at:_issued,content_sha256:_hash,...body})=>({scope,season_id,fact_id:id,issued_at:t,content_sha256:digest(body),...body});
 const input={test_only:true,program,evidence,site:mk('site',{region:'NL',reference_applicability:'MAIZE_BROADCAST_REFERENCE_CONFIRMED'}),stage:mk('stage',{phase:'PRE_SOWING'}),history:mk('history',{prior_slurry_m3_ha_year:50,representative_history:true}),soil:mk('soil',{analyte:'NMIN_N',unit:'kg_N/ha',depth_top_cm:0,depth_bottom_cm:30,value:40,sampled_at:t,timing_support:'SHORTLY_BEFORE_SOWING',representative:true}),credits:mk('credits',{basis:'BROADCAST_EQUIVALENT_EFFECTIVE_N_KG_HA',excludes_sampled_n:true,complete:true,residual_n_kg_ha:10,other_committed_effective_n_kg_ha:20}),fertilizer:mk('fertilizer',{form:'MINERAL_SINGLE_N',n_mass_pct:27,p2o5_mass_pct:0,k2o_mass_pct:0,effective_n_fraction:1})};
-const catalogSite={...input.site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',source_url:'https://edepot.wur.nl/413891'};
+const catalogProfiles=['NMIN_CACL2_0_01M','NMIN_KCL_1M'].map(resolveGeoxNminMethodProfileV1);
+const catalogSite={...input.site,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V1',source_rights_status:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',source_url:'https://edepot.wur.nl/413891',source_method_profiles:catalogProfiles};
 const catalogInput={...input,site:catalogSite,soil:{...input.soil,method:'NMIN_CACL2_0_01M'}};
 const catalogResult=run(catalogInput);
 assert.equal(catalogResult.source.rights_status,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
@@ -18,7 +20,9 @@ const verifiedSite={...catalogSite,source_method_crosswalk_status:'VERIFIED',sou
 const verifiedInput={...catalogInput,site:verifiedSite};
 assert.equal(run(verifiedInput).status,'REFERENCE_N_BUDGET');
 assert.equal(run({...catalogInput,site:{...catalogSite,source_rights_status:'REUSE_RIGHTS_NOT_ESTABLISHED'}}).reason,'SOURCE_RIGHTS_NOT_ESTABLISHED');
-assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'KCL_1M'}}).reason,'NMIN_METHOD_NOT_APPLICABLE');
+assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'KCL_1M'}}).reason,'NMIN_METHOD_PROFILE_UNRECOGNIZED');
+assert.equal(run({...verifiedInput,soil:{...verifiedInput.soil,method:'NMIN_KCL_1M'}}).reason,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
+assert.equal(run({...verifiedInput,site:{...verifiedSite,source_method_profiles:catalogProfiles.map(x=>x.code==='NMIN_CACL2_0_01M'?{...x,profile_sha256:'0'.repeat(64)}:x)}}).reason,'NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG');
 assert.equal(run(input).source.rights_status,undefined); // exact legacy replay shape remains stable.
 const a=run(input);assert.deepEqual(a.remaining_effective_n_kg_ha,[110,110]);assert.equal(a.candidate.product_rate_kg_ha,407.407407);assert.deepEqual(a,run(input));
 const b=run({...input,soil:mk('soil-v2',{...input.soil,value:60})});assert.deepEqual(b.remaining_effective_n_kg_ha,[90,90]);assert.notEqual(a.result_sha256,b.result_sha256);assert.equal(b.refs.soil.fact_id,'soil-v2');assert.notEqual(a.refs.soil.content_sha256,b.refs.soil.content_sha256);

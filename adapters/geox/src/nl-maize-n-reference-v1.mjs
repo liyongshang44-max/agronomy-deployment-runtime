@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {resolveGeoxNminMethodProfileV1} from './nl-maize-n-method-profiles-v1.mjs';
 // TEST_ONLY. CBGV Adviesbasis bemesting grasland en voedergewassen, edition 2024,
 // section 3.2 table 3-5 (last revision September 2022). Broad maize reference.
 // Server must independently authorize and resolve every record before calling.
@@ -24,8 +25,16 @@ export function evaluateNlMaizeNReferenceV1({test_only,program,evidence,site=nul
  if(catalogSite&&site.source_rights_status!=='ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION')return stop('SOURCE_RIGHTS_NOT_ESTABLISHED');
  if(!ref(site,p,t)||site.region!=='NL'||site.reference_applicability!=='MAIZE_BROADCAST_REFERENCE_CONFIRMED'||evidence.product_type!=='GRAIN_MAIZE')return stop('REFERENCE_SCOPE_NOT_ESTABLISHED',['LOCAL_MAIZE_METHOD_APPLICABILITY']);
  if(!ref(stage,p,t)||!['PRE_SOWING','V3_V4'].includes(stage.phase))return stop('STAGE_NOT_ESTABLISHED',['CURRENT_STAGE']);
- if(catalogSite&&(site.source_method_crosswalk_status!=='VERIFIED'||typeof site.source_nmin_method_code!=='string'))return stop('NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED',['NMIN_METHOD_CROSSWALK_TO_CBGV_NMIN']);
- if(catalogSite&&soil?.method!==site.source_nmin_method_code)return stop('NMIN_METHOD_NOT_APPLICABLE',[site.source_nmin_method_code]);
+ if(catalogSite){
+  const profile=resolveGeoxNminMethodProfileV1(soil?.method);
+  if(!profile)return stop('NMIN_METHOD_PROFILE_UNRECOGNIZED',['NMIN_METHOD_PROFILE']);
+  const advertised=Array.isArray(site.source_method_profiles)?site.source_method_profiles.find(x=>x?.code===soil.method):null;
+  if(!advertised||advertised.profile_sha256!==profile.profile_sha256)return stop('NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG',['SOURCE_METHOD_PROFILE']);
+  // A caller-supplied VERIFIED string cannot create a scientific crosswalk.
+  // Only a pinned ADR method profile with independent crosswalk evidence can.
+  if(profile.crosswalk_status!=='VERIFIED'||!(/^[a-f0-9]{64}$/.test(profile.crosswalk_evidence_sha256??'')))
+   return stop('NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED',['NMIN_METHOD_CROSSWALK_TO_CBGV_NMIN']);
+ }
  if(!ref(soil,p,t)||soil.analyte!=='NMIN_N'||soil.unit!=='kg_N/ha'||soil.depth_top_cm!==0||soil.depth_bottom_cm!==(stage.phase==='PRE_SOWING'?30:60)||!num(soil.value)||!time(soil.sampled_at)||soil.sampled_at>soil.issued_at||soil.timing_support!==(stage.phase==='PRE_SOWING'?'SHORTLY_BEFORE_SOWING':'V3_V4_15_20_CM_FROM_ROW')||soil.representative!==true)return stop('NMIN_INPUT_NOT_APPLICABLE',[stage.phase==='PRE_SOWING'?'NMIN_0_30_CM_KG_N_HA':'NMIN_0_60_CM_KG_N_HA']);
  // Source-resolved effective credits after the Nmin sample, excluding N already measured.
  if(!ref(credits,p,t)||credits.basis!=='BROADCAST_EQUIVALENT_EFFECTIVE_N_KG_HA'||credits.excludes_sampled_n!==true||credits.complete!==true||!num(credits.residual_n_kg_ha)||!num(credits.other_committed_effective_n_kg_ha))return stop('N_CREDIT_ACCOUNT_INCOMPLETE',['PREVIOUS_CROP_RESIDUE_AND_MANURE_EFFECTIVE_N','SEASON_N_INPUT_LEDGER']);
