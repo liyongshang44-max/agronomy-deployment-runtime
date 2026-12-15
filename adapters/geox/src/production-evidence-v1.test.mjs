@@ -51,7 +51,12 @@ const route=(over={})=>match({program,evidence:a,boundary:br,soil_report:report(
 const routed=route();
 assert.equal(routed.source_routes.sowing.reference,'ADR#241/c3bb3f79969a6b3949c2b7b9fbeb4065bd577989');
 assert.equal(routed.source_routes.nitrogen.status,'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY');
-assert.equal(routed.source_routes.nitrogen.source_rights,'NOT_ESTABLISHED');
+assert.equal(routed.source_routes.nitrogen.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
+assert.equal(routed.source_routes.nitrogen.source_url,'https://edepot.wur.nl/413891');
+assert.equal(routed.source_routes.phosphorus_potassium.source_rights,'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION');
+assert.equal(routed.source_routes.sowing.status,'SOURCE_RIGHTS_NOT_ESTABLISHED');
+assert.equal(routed.knowledge_catalog.excluded_sources[0].rights_status,'PRIOR_WRITTEN_PERMISSION_REQUIRED');
+assert.equal(routed.knowledge_catalog.source_artifact_status,'SOURCE_URL_AND_EDITION_PINNED_RAW_BYTES_NOT_RETAINED');
 assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_MATCH');
 assert.equal(routed.soil_methods.p_al_p_cacl2_0_10_cm,'DECLARED_METHOD_PAIR_MATCH');
 assert.ok(routed.missing.sowing.includes('EXACT_SEED_MATURITY_CLASS'));

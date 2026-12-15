@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import {resolveGeoxProductionKnowledgeV1} from './production-knowledge-source-catalog-v1.mjs';
 
 // Consume only server-resolved records from the existing authorized Manager readers.
 // This projection is not an authorizer, an ADR evaluation, or a new persistence layer.
@@ -118,16 +119,8 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
  const product=evidence.product_type,maize=p.crop_code==='CORN',grain=maize&&product==='GRAIN_MAIZE',silage=maize&&product==='SILAGE_MAIZE',nl=region?.country_code==='NL';
  const seed=evidence.seed,seedLabel=seed?.source_kind==='RETAINED_ORIGINAL'&&hex(seed.original_sha256)&&seed.original_sha256===evidence.seasonal_ref?.original_sha256&&id(evidence.seasonal_ref?.fact_id)&&label(seed.variety_name)&&label(seed.supplier)&&label(seed.lot_code);
  const maturity=seedLabel&&seed.maturity_system==='FAO'&&/^[0-9]{3}$/.test(seed.maturity_value??'');
- const sources={
-  sowing:{ref:'ADR#241/c3bb3f79969a6b3949c2b7b9fbeb4065bd577989',eligible:grain},
-  nitrogen:{ref:'ADR#243/01e5a8892dd021e2b3e5138c6e3fb7552679a625',eligible:grain},
-  phosphorus_potassium:{ref:'ADR#244/32fc5b6d552efdf90d0f082fe470c6e7681f44d1',eligible:grain||silage}
- };
- const source_routes=Object.fromEntries(Object.entries(sources).map(([k,v])=>[k,{
-  status:!region?'REGION_UNRESOLVED':!nl||!v.eligible?'LOCAL_SOURCE_DISCOVERY_REQUIRED':'EXISTING_METHOD_DOMAIN_CANDIDATE_ONLY',
-  reference:nl&&v.eligible?v.ref:null,
-  source_rights:'NOT_ESTABLISHED',scientific_applicability:'NOT_ESTABLISHED'
- }]));
+ const knowledgeCatalog=resolveGeoxProductionKnowledgeV1({country_code:region?.country_code??null,crop_code:p.crop_code,product_type:product});
+ const source_routes=knowledgeCatalog.routes;
  // Report independent missing facts rather than asking the manager to compute
  // rates or to prepare a source package. No assumed zero credit or sample instant.
  const missing={
@@ -137,6 +130,6 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
   phosphorus_potassium:[...(!pkPair?['PAIRED_P_AL_AND_P_CACL2_SAME_SUPPORT']:[]),...(kc.length===1?[]:['K_CACL2_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_AND_PLACEMENT_SPECIFIC_LEDGER',...(grain?['GRAIN_SPECIFIC_K_DOSE_CALIBRATION']:[])],
   irrigation:['EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT']
  };
- const result={semantics:'CURRENT_KNOWLEDGE_SOURCE_ROUTING_ONLY',program_fact_id:program.fact_id,season_id:p.season_id,production_evidence_sha256:input_sha256,boundary_ref,region,report_ref,seed_fact_id:evidence.seasonal_ref?.fact_id??null,soil_methods,source_routes,missing,scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
+ const result={semantics:'CURRENT_KNOWLEDGE_SOURCE_ROUTING_ONLY',program_fact_id:program.fact_id,season_id:p.season_id,production_evidence_sha256:input_sha256,boundary_ref,region,report_ref,seed_fact_id:evidence.seasonal_ref?.fact_id??null,soil_methods,knowledge_catalog:knowledgeCatalog,source_routes,missing,scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
  return {...result,routing_sha256:digest(result)};
 }
