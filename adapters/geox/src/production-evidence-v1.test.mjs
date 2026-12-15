@@ -64,7 +64,9 @@ assert.equal(routed.source_routes.phosphorus_potassium.source_rights,'ADVICE_REU
 assert.equal(routed.source_routes.sowing.status,'SOURCE_RIGHTS_NOT_ESTABLISHED');
 assert.equal(routed.knowledge_catalog.excluded_sources[0].rights_status,'PRIOR_WRITTEN_PERMISSION_REQUIRED');
 assert.equal(routed.knowledge_catalog.source_artifact_status,'SOURCE_URL_AND_EDITION_PINNED_RAW_BYTES_NOT_RETAINED');
-assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_MATCH');
+assert.equal(routed.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED');
+const kclRouted=route({soil_report:report([{...n,method:'NMIN_KCL_1M'},pa,pc,k])});
+assert.equal(kclRouted.soil_methods.nmin_0_30_cm,'DECLARED_METHOD_PRESENT_CROSSWALK_REQUIRED');
 assert.equal(routed.soil_methods.p_al_p_cacl2_0_10_cm,'DECLARED_METHOD_PAIR_MATCH');
 assert.ok(routed.missing.sowing.includes('EXACT_SEED_MATURITY_CLASS'));
 assert.ok(routed.missing.nitrogen.includes('REPRESENTATIVE_SAMPLE_TIMING_AND_CURRENT_STAGE'));
