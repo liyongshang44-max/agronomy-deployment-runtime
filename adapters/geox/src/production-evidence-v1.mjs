@@ -97,11 +97,11 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
   const rr=boundary.region_resolution;
   if(rr?.status==='MATCHED'){
    const {resolution_sha256,...resolutionBody}=rr;
-   need(rr.country_code==='NL'&&/^LB\d{4}$/.test(rr.agricultural_region_code??'')&&label(rr.agricultural_region_name)&&
+   need(rr.country_code==='NL'&&/^LB[A-Z0-9]{2,8}$/.test(rr.agricultural_region_code??'')&&label(rr.agricultural_region_name)&&
     rr.source_id===GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1.id&&rr.source_version===GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1.version&&
     rr.source_url===GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1.url&&rr.source_license===GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1.license&&
     rr.source_manifest_sha256===GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1.source_manifest_sha256&&
-    instant(rr.source_updated_at)&&instant(rr.retrieved_at)&&rr.source_updated_at<=rr.retrieved_at&&rr.retrieved_at<=cutoff&&
+    instant(rr.source_updated_at)&&instant(rr.retrieved_at)&&rr.source_updated_at<=rr.retrieved_at&&rr.source_updated_at<=cutoff&&
     rr.boundary_sha256===boundary.boundary_sha256&&hex(rr.source_content_sha256)&&
     rr.spatial_relation==='FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION'&&
     rr.scientific_qualification==='NOT_ESTABLISHED'&&rr.action_authority===false&&
