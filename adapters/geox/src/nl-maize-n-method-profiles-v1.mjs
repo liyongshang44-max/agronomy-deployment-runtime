@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 const stable=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(stable).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}';
 const digest=v=>createHash('sha256').update(stable(v)).digest('hex');
+
 export const GEOX_CBGV_NMIN_TARGET_METHOD_V1=Object.freeze({
  id:'CBGV_2024_MAIZE_NMIN',source_id:'CBGV-MAIZE-ADVICE-BASIS',source_version:'2024',
  source_url:'https://edepot.wur.nl/413891',source_locator:'section 3.2, table 3-5 and notes',
