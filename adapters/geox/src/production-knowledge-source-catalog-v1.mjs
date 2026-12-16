@@ -147,3 +147,50 @@ export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,
  const body={status:'MATCHED',country_code:'NL',agricultural_region_code:props.statcode,agricultural_region_name:props.statnaam,source_id:CBS_AGRICULTURAL_REGIONS.id,source_version:String(latestYear),source_url:CBS_AGRICULTURAL_REGIONS.url,source_license:CBS_AGRICULTURAL_REGIONS.license,source_updated_at:dataset_updated_at,retrieved_at,source_manifest_sha256:CBS_REGION_HASH,source_content_sha256,boundary_sha256,spatial_relation:'FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION',geometry_semantics:CBS_AGRICULTURAL_REGIONS.geometry_semantics,scientific_qualification:'NOT_ESTABLISHED',action_authority:false};
  return {...body,resolution_sha256:digest(body)};
 }
+
+// Acquire the pinned public edition independently of every customer.
+// The existing resolver remains the only field overlay.
+export async function fetchGeoxAgriculturalRegionEditionV1({fetchImpl=globalThis.fetch,clock=Date.now}={}){
+ const source=GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1,edition='2026',collectionId='landbouwgebied_gegeneraliseerd';
+ const itemURL=new URL(source.url),directoryURL=new URL('https://api.pdok.nl/cbs/gebiedsindelingen/ogc/v1/collections?f=json');
+ const initial=new URL(itemURL);initial.searchParams.set('f','json');initial.searchParams.set('jaarcode',edition);initial.searchParams.set('limit','100');
+ const fail=code=>{throw new Error(code);},now=()=>new Date(clock()).toISOString(),signal=AbortSignal.timeout(20000);
+ const originals=[];let totalBytes=0;
+ const read=async(url,kind)=>{
+  const response=await fetchImpl(url.href,{method:'GET',redirect:'error',headers:{Accept:'application/geo+json, application/json'},signal});
+  if(!response.ok||!response.body||!/^application\/(?:geo\+)?json(?:\s*;|$)/i.test(response.headers.get('content-type')??''))fail('CBS_SOURCE_HTTP_OR_CONTENT_TYPE_INVALID');
+  const reader=response.body.getReader(),parts=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;totalBytes+=value.byteLength;if(size>32*1024*1024||totalBytes>64*1024*1024)fail('CBS_SOURCE_SIZE_LIMIT');parts.push(Buffer.from(value));}}
+  finally{await reader.cancel().catch(()=>{});}
+  const bytes=Buffer.concat(parts);let data;try{data=JSON.parse(bytes.toString('utf8'));}catch{fail('CBS_SOURCE_JSON_INVALID');}
+  originals.push({kind,url:url.href,retrieved_at:now(),sha256:createHash('sha256').update(bytes).digest('hex'),bytes});return data;
+ };
+ const metadata=async()=>{
+  const directory=await read(directoryURL,'COLLECTIONS_METADATA');
+  const matches=Array.isArray(directory.collections)?directory.collections.filter(x=>x?.id===collectionId):[],c=matches[0];
+  const license=directory.links?.some(x=>x?.rel==='license'&&x.title==='CC BY 4.0'&&/^https:\/\/creativecommons\.org\/licenses\/by\/4\.0(?:\/|$)/.test(x.href??''));
+  if(matches.length!==1||!license||c.itemType!=='feature'||!c.crs?.includes('http://www.opengis.net/def/crs/OGC/1.3/CRS84')||!c.links?.some(x=>x.rel==='items'&&x.type==='application/geo+json'&&x.href===source.url+'?f=json'))fail('CBS_COLLECTION_IDENTITY_OR_LICENSE_INVALID');
+  if(typeof c.updated!=='string'||!Number.isFinite(Date.parse(c.updated))||new Date(c.updated).toISOString()!==source.source_updated_at)fail('CBS_SOURCE_EDITION_CHANGED');
+  return c;
+ };
+ const before=await metadata(),features=[],seen=new Set(),codes=new Set();let next=initial;
+ for(let page=0;next;page++){
+  if(page>=16||seen.has(next.href))fail('CBS_SOURCE_PAGINATION_INVALID');seen.add(next.href);
+  const result=await read(next,'AGRICULTURAL_REGION_FEATURES');
+  if(result?.type!=='FeatureCollection'||!Array.isArray(result.features)||!result.features.length||result.features.length>100||result.numberReturned!==undefined&&result.numberReturned!==result.features.length)fail('CBS_FEATURE_COLLECTION_INVALID');
+  if(result.numberMatched!==undefined&&result.numberMatched!==66)fail('CBS_FEATURE_COUNT_MISMATCH');
+  for(const f of result.features){const p=f?.properties;
+   if(f?.type!=='Feature'||String(p?.jaarcode)!==edition||p?.rubriek!=='landbouwgebied'||!/^LB[A-Z0-9]{2,8}$/.test(p?.statcode??'')||typeof p.statnaam!=='string'||!p.statnaam.trim()||codes.has(p.statcode)||!geometryPolygons(f.geometry))fail('CBS_FEATURE_EDITION_OR_GEOMETRY_INVALID');
+   codes.add(p.statcode);features.push(f);
+  }
+  if(features.length>66)fail('CBS_FEATURE_COUNT_MISMATCH');
+  const links=(result.links??[]).filter(x=>x?.rel==='next'&&(!x.type||x.type==='application/geo+json'||x.type==='application/json'));
+  if(links.length>1)fail('CBS_SOURCE_PAGINATION_INVALID');
+  next=links.length?new URL(links[0].href,next):null;
+  if(next&&(next.origin!==itemURL.origin||next.pathname!==itemURL.pathname||next.username||next.password||next.hash||[...next.searchParams.keys()].some(k=>!['f','jaarcode','limit','cursor'].includes(k))||next.searchParams.get('f')!=='json'||next.searchParams.get('jaarcode')!==edition))fail('CBS_SOURCE_PAGINATION_INVALID');
+ }
+ if(features.length!==66)fail('CBS_FEATURE_COUNT_MISMATCH');
+ if(digest(before)!==digest(await metadata()))fail('CBS_SOURCE_CHANGED_DURING_FETCH');
+ const retrieved_at=now();if(Date.parse(retrieved_at)<Date.parse(source.source_updated_at))fail('CBS_SOURCE_TIME_INVALID');
+ return {features,dataset_updated_at:source.source_updated_at,retrieved_at,source_id:source.id,source_version:edition,source_license:source.license,attribution:'Statistics Netherlands (CBS) via PDOK, CC BY 4.0',feature_count:features.length,features_sha256:digest(features),originals,source_manifest_sha256:source.source_manifest_sha256};
+}

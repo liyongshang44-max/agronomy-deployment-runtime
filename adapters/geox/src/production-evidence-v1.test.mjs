@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { projectGeoxProductionEvidenceV1 as project, matchGeoxProductionKnowledgeV1 as match } from './production-evidence-v1.mjs';
-import { resolveGeoxAgriculturalRegionV1 } from './production-knowledge-source-catalog-v1.mjs';
+import { resolveGeoxAgriculturalRegionV1, fetchGeoxAgriculturalRegionEditionV1, GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1 } from './production-knowledge-source-catalog-v1.mjs';
 
 // Isolated inputs in the shape of GEOX@a5a3470d manager_native_commands_v1.fixture.ts.
 // Not field observations, not a PG run, and not a new scientific evaluation.
@@ -103,3 +103,26 @@ assert.throws(()=>route({soil_report:{...report([n]),scope:{...scope,field_id:'o
 assert.throws(()=>route({evidence:{...a,seed:null}}),/KNOWLEDGE_EVIDENCE_INVALID/);
 assert.deepEqual(project(input),a);
 console.log('ADR_CURRENT_KNOWLEDGE_SOURCE_ROUTING_TEST_ONLY=PASS');
+
+const editionSource=GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1;
+const editionFeatures=Array.from({length:66},(_,i)=>({type:'Feature',properties:{jaarcode:2026,rubriek:'landbouwgebied',statcode:'LB'+String(i+1).padStart(4,'0'),statnaam:'TEST_ONLY '+i},geometry:{type:'Polygon',coordinates:[[[4,52],[4.01,52],[4.01,52.01],[4,52.01],[4,52]]]}}));
+const editionMetadata={links:[{rel:'license',title:'CC BY 4.0',href:'https://creativecommons.org/licenses/by/4.0/'}],collections:[{id:'landbouwgebied_gegeneraliseerd',itemType:'feature',updated:editionSource.source_updated_at,crs:['http://www.opengis.net/def/crs/OGC/1.3/CRS84'],links:[{rel:'items',type:'application/geo+json',href:editionSource.url+'?f=json'}]}]};
+const editionMock=({features=editionFeatures,metadata=editionMetadata,foreign=false,drift=false}={})=>{
+ let metaCalls=0;
+ return {clock:()=>Date.parse('2026-12-16T00:00:00Z'),fetchImpl:async(url,options)=>{
+  const u=new URL(url);assert.equal(u.origin,'https://api.pdok.nl');assert.equal(options.redirect,'error');assert.equal(u.searchParams.has('bbox'),false);
+  let data;
+  if(u.pathname.endsWith('/collections')){metaCalls++;data=structuredClone(metadata);if(drift&&metaCalls===2)data.collections[0].description='changed';}
+  else{assert.equal(u.pathname,new URL(editionSource.url).pathname);assert.equal(u.searchParams.get('jaarcode'),'2026');data={type:'FeatureCollection',features,numberMatched:66,numberReturned:features.length,links:foreign?[{rel:'next',href:'https://example.invalid/items?f=json&jaarcode=2026'}]:[]};}
+  return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+ }};
+};
+const acquired=await fetchGeoxAgriculturalRegionEditionV1(editionMock());
+assert.equal(acquired.feature_count,66);assert.equal(acquired.source_license,'CC BY 4.0');assert.equal(acquired.originals.length,3);
+for(const original of acquired.originals)assert.equal(original.sha256,createHash('sha256').update(original.bytes).digest('hex'));
+await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({features:editionFeatures.slice(0,65)})),/CBS_FEATURE_COUNT_MISMATCH/);
+await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({features:[...editionFeatures.slice(0,65),editionFeatures[0]]})),/CBS_FEATURE_EDITION_OR_GEOMETRY_INVALID/);
+await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({metadata:{...editionMetadata,links:[]}})),/CBS_COLLECTION_IDENTITY_OR_LICENSE_INVALID/);
+await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({foreign:true})),/CBS_SOURCE_PAGINATION_INVALID/);
+await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({drift:true})),/CBS_SOURCE_CHANGED_DURING_FETCH/);
+console.log('ADR_CBS_PUBLIC_EDITION_ACQUISITION_TEST_ONLY=PASS');
