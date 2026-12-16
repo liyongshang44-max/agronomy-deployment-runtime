@@ -54,6 +54,13 @@ const report=(candidates,revision=1)=>({scope,report:{metadata:{document_id:'fix
 const n=cr('nmin_n','NMIN_CACL2_0_01M','kg_N/ha',40,30),pa=cr('p_al','P_AL','mg_P2O5/100g_dry_soil',30,10),pc=cr('p_cacl2','P_CACL2','mg_P/kg_dry_soil',1,10),k=cr('k_cacl2','K_CACL2','mg_K/kg_dry_soil',60,10);
 const route=(over={})=>match({program,evidence:a,boundary:br,soil_report:report([n,pa,pc,k]),...over});
 const routed=route();
+assert.equal(routed.region.source_version,'2026');
+const earlierRegion=resolveGeoxAgriculturalRegionV1({field_geometry:fieldGeometry,boundary_sha256:br.boundary_sha256,features:[{...regionFeature,properties:{...regionFeature.properties,jaarcode:2024}}],dataset_updated_at:'2026-01-27T10:38:01.000Z',retrieved_at:'2026-12-13T13:30:00.000Z'});
+assert.equal(route({boundary:{...br,region_resolution:earlierRegion}}).region.source_version,'2024');
+const reseal=(over)=>{const {resolution_sha256,...body}=regionResolution;const updated={...body,...over};return {...updated,resolution_sha256:sha(canon(updated))};};
+for(const version of ['\\dddd','20x6','20260','2015','2027',2026])assert.throws(()=>route({boundary:{...br,region_resolution:reseal({source_version:version})}}),/KNOWLEDGE_REGION_RESOLUTION_INVALID/);
+assert.throws(()=>route({boundary:{...br,region_resolution:reseal({source_updated_at:'2026-01-01T00:00:00.000Z'})}}),/KNOWLEDGE_REGION_RESOLUTION_INVALID/);
+assert.throws(()=>route({boundary:{...br,region_resolution:reseal({retrieved_at:'2026-12-13T14:01:00.000Z'})}}),/KNOWLEDGE_REGION_RESOLUTION_INVALID/);
 assert.equal(routed.source_routes.sowing.reference,'ADR#241/d005531d924278d8358644acf776760cfacdb235');
 assert.equal(routed.source_routes.nitrogen.status,'METHOD_CROSSWALK_REQUIRED');
 assert.equal(routed.source_routes.nitrogen.method_crosswalk_status,'NOT_ESTABLISHED');
