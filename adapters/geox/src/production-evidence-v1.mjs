@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import {resolveGeoxProductionKnowledgeV1,GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1} from './production-knowledge-source-catalog-v1.mjs';
+import {resolveGeoxAgriculturalRegionV1,resolveGeoxProductionKnowledgeV1,GEOX_CBS_AGRICULTURAL_REGION_SOURCE_V1} from './production-knowledge-source-catalog-v1.mjs';
 import {resolveGeoxNminMethodProfileV1} from './nl-maize-n-method-profiles-v1.mjs';
 
 // Consume only server-resolved records from the existing authorized Manager readers.
@@ -85,12 +85,22 @@ export function projectGeoxProductionEvidenceV1({program, decision_cutoff, mode=
 // The caller supplies the independently authorized PG boundary and confirmed
 // report read; neither a coarse country hint nor a confirmed report qualifies it.
 // Keep this separate from the immutable production evidence digest and old Basis replay.
-export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,soil_report=null}={}){
+export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,soil_report=null,season=null,edition=null}={},readApprovedSources){
  const p=program?.payload,cutoff=evidence?.decision_cutoff;
  need(p&&program.source==='manager/field-program/v1'&&p.status==='DRAFT'&&keys.every(k=>id(p[k])&&evidence?.scope?.[k]===p[k])&&id(program.fact_id)&&id(p.program_id)&&id(p.season_id)&&id(p.crop_code)&&instant(cutoff)&&instant(program.occurred_at)&&program.occurred_at<=cutoff&&evidence.program_fact_id===program.fact_id&&evidence.program_id===p.program_id&&evidence.season_id===p.season_id&&evidence.crop_code===p.crop_code&&evidence.product_type===(p.targets?.yield_target_basis?.product_type??null),'KNOWLEDGE_PROGRAM_EVIDENCE_MISMATCH');
  const {input_sha256,...body}=evidence;
  need(digest(body)===input_sha256&&evidence.semantics==='MANAGER_DECLARED_INPUT_TRACE_ONLY'&&evidence.test_only===true&&evidence.action_authority===false,'KNOWLEDGE_EVIDENCE_INVALID');
  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ // The season is resolved by the Manager reader. Do not infer dates from a season ID.
+ if(season!==null)need(season.season_id===p.season_id&&season.crop===p.crop_code&&day(season.start_date)&&day(season.end_date)&&season.start_date<=season.end_date,'KNOWLEDGE_SEASON_MISMATCH');
+ if(edition!==null){
+  need(season&&boundary&&!boundary.region_resolution,'KNOWLEDGE_EDITION_CONTEXT_INVALID');
+  boundary={...boundary,region_resolution:resolveGeoxAgriculturalRegionV1({
+   field_geometry:boundary.geometry,boundary_sha256:boundary.boundary_sha256,features:edition.features,
+   dataset_updated_at:edition.dataset_updated_at,retrieved_at:edition.retrieved_at,
+   season_start_date:season.start_date,season_end_date:season.end_date
+  })};
+ }
  let region=null,boundary_ref=null;
  if(boundary!==null){
   need(keys.every(k=>boundary[k]===p[k])&&hex(boundary.boundary_sha256)&&typeof boundary.boundary_version==='string'&&/^\d+$/.test(boundary.boundary_version),'KNOWLEDGE_BOUNDARY_MISMATCH');
@@ -107,6 +117,7 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
     rr.spatial_relation==='FIELD_POLYGON_FULLY_CONTAINED_IN_ONE_AGRICULTURAL_REGION'&&
     rr.scientific_qualification==='NOT_ESTABLISHED'&&rr.action_authority===false&&
     digest(resolutionBody)===resolution_sha256,'KNOWLEDGE_REGION_RESOLUTION_INVALID');
+   if(season)need([season.start_date,season.end_date].every(d=>d.slice(0,4)===rr.source_version),'KNOWLEDGE_REGION_EDITION_MISMATCH');
    region={country_code:'NL',agricultural_region_code:rr.agricultural_region_code,agricultural_region_name:rr.agricultural_region_name,
     source_id:rr.source_id,source_version:rr.source_version,source_url:rr.source_url,source_license:rr.source_license,
     source_sha256:rr.source_content_sha256,source_manifest_sha256:rr.source_manifest_sha256,boundary_sha256:rr.boundary_sha256};
@@ -148,6 +159,61 @@ export function matchGeoxProductionKnowledgeV1({program,evidence,boundary=null,s
   phosphorus_potassium:[...(!pkPair?['PAIRED_P_AL_AND_P_CACL2_SAME_SUPPORT']:[]),...(kc.length===1?[]:['K_CACL2_METHOD_UNIT_DEPTH']),'REPRESENTATIVE_SAMPLE_AND_PLACEMENT_SPECIFIC_LEDGER',...(grain?['GRAIN_SPECIFIC_K_DOSE_CALIBRATION']:[])],
   irrigation:['EXACT_MCFT_STATE_FORECAST_HYDRAULIC_AND_DAILY_SUPPORT']
  };
- const result={semantics:'CURRENT_KNOWLEDGE_SOURCE_ROUTING_ONLY',program_fact_id:program.fact_id,season_id:p.season_id,production_evidence_sha256:input_sha256,boundary_ref,region,report_ref,seed_fact_id:evidence.seasonal_ref?.fact_id??null,soil_methods,knowledge_catalog:knowledgeCatalog,source_routes,missing,scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
+ const dated=season?{season_period:{start_date:season.start_date,end_date:season.end_date},
+  region_reason:region?null:boundary?.region_resolution?.reason??'REGION_UNRESOLVED'}:{};
+ // Server-only dependency. The request cannot supply a release or an evaluator.
+ // An extension may bind new evidence to an existing method, never change its formula.
+ if(readApprovedSources!==undefined){
+  need(season&&typeof readApprovedSources==='function','KNOWLEDGE_APPROVED_READER_INVALID');
+  const source=source_routes.phosphorus_potassium;
+  const query={country_code:region?.country_code,region_code:region?.agricultural_region_code,
+   crop_code:p.crop_code,product_type:product,season_start:season.start_date,season_end:season.end_date,
+   method:'P_AL+P_CACL2',consumer:source.reference,method_manifest:source.source_manifest_sha256,
+   variety:seedLabel?seed.variety_name:null,decision_cutoff:cutoff};
+  const blocked=(!region||!grain&&!silage)?'OUTSIDE_REFERENCE_DOMAIN':!pkPair?'PAIRED_METHOD_REQUIRED':
+   source.source_rights!=='ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION'?'SOURCE_RIGHTS_NOT_ESTABLISHED':null;
+  const releases=blocked?[]:readApprovedSources(Object.freeze(query));
+  need(Array.isArray(releases),'KNOWLEDGE_APPROVED_READER_INVALID');
+  const matches=releases.filter(r=>r&&r.status==='ACTIVE'&&r.rights===source.source_rights&&label(r.attribution)&&
+   id(r.source_id)&&id(r.version)&&hex(r.content_sha256)&&id(r.approval_ref)&&instant(r.issued_at)&&r.issued_at<=cutoff&&
+   day(r.valid_from)&&day(r.valid_to)&&r.valid_from<=query.season_start&&r.valid_to>=query.season_end&&
+   r.country_code===query.country_code&&r.region_code===query.region_code&&r.crop_code===query.crop_code&&
+   r.product_type===query.product_type&&r.method===query.method&&r.consumer===query.consumer&&
+   r.method_manifest===query.method_manifest&&(r.variety===null||query.variety!==null&&r.variety===query.variety));
+  const selected=matches.length===1?matches[0]:null;
+  dated.phosphorus_binding={status:blocked??(selected?'METHOD_REFERENCE_MATCH':matches.length?'AMBIGUOUS_RELEASE':'NO_APPLICABLE_RELEASE'),
+   source:selected?{id:selected.source_id,version:selected.version,sha256:selected.content_sha256,
+    attribution:selected.attribution,approval_ref:selected.approval_ref,release_sha256:digest(selected)}:null,
+   sample:selected?{sample_id:pa[0].sample_id,sampled_on:pa[0].sampled_on,p_al:pa[0],p_cacl2:pc[0]}:null};
+ }
+ const result={...dated,semantics:'CURRENT_KNOWLEDGE_SOURCE_ROUTING_ONLY',program_fact_id:program.fact_id,season_id:p.season_id,production_evidence_sha256:input_sha256,boundary_ref,region,report_ref,seed_fact_id:evidence.seasonal_ref?.fact_id??null,soil_methods,knowledge_catalog:knowledgeCatalog,source_routes,missing,scientific_qualification:'NOT_ESTABLISHED',action_authority:false,test_only:true};
  return {...result,routing_sha256:digest(result)};
+}
+
+// Compose the existing #244 consumer with independently verified site, sampling
+// support and ledger records. No sample instant or representativeness is inferred.
+export function evaluateGeoxMatchedPhosphorusV1(request,{readApprovedSources,evaluateNlMaizePKReferenceV1,site,soil,inputs}){
+ const routing=matchGeoxProductionKnowledgeV1(request,readApprovedSources);
+ const binding=routing.phosphorus_binding;
+ const finish=(reason,result=null)=>{
+  const body={routing,reason,result,test_only:true,action_authority:false,scientific_qualification:'NOT_ESTABLISHED'};
+  return {...body,result_sha256:digest(body)};
+ };
+ if(!binding?.source)return finish(binding?.status??'NO_APPROVED_SOURCE');
+ const {program,evidence}=request;
+ const bound=x=>x&&keys.every(k=>x.scope?.[k]===evidence.scope[k])&&x.season_id===routing.season_id&&
+  instant(x.issued_at)&&x.issued_at<=evidence.decision_cutoff&&id(x.fact_id)&&/^[a-f0-9]{64}$/.test(x.content_sha256);
+ if(!bound(site)||site.boundary_sha256!==routing.boundary_ref.sha256||site.region!=='NL'||
+    site.source_catalog_version!==routing.knowledge_catalog.catalog_version||
+    site.source_rights_status!==routing.source_routes.phosphorus_potassium.source_rights||
+    site.reference_applicability!=='NL_MAIZE_PK_METHOD_CONFIRMED')return finish('SITE_NOT_CONFIRMED');
+ if(!bound(soil)||soil.fact_id!==routing.report_ref.ref||soil.content_sha256!==routing.report_ref.sha256||
+    soil.sample_id!==binding.sample.sample_id||!instant(soil.sampled_at)||soil.sampled_at.slice(0,10)!==binding.sample.sampled_on||
+    soil.representative!==true||soil.depth_top_cm!==0||soil.depth_bottom_cm!==10)return finish('SAMPLE_SUPPORT_NOT_CONFIRMED');
+ if(!bound(inputs))return finish('NUTRIENT_LEDGER_REQUIRED');
+ const reading=({method,unit,value})=>({method,unit,value});
+ const result=evaluateNlMaizePKReferenceV1({test_only:true,program,evidence,site,inputs,
+  soil:{...soil,p_al:reading(binding.sample.p_al),p_cacl2:reading(binding.sample.p_cacl2),k_cacl2:null}});
+ need(result?.test_only===true&&result.action_authority===false&&result.production_eligible===false,'KNOWLEDGE_CONSUMER_INVALID');
+ return finish(result.phosphorus?.candidate?null:result.reason??'NO_PHOSPHORUS_CANDIDATE',result);
 }

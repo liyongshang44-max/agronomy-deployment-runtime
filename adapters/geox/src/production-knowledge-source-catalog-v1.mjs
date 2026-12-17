@@ -130,7 +130,7 @@ const fullyContained=(fieldPolys,regionPolys)=>{
   for(const fieldPoly of fieldPolys)if(pointInRing(p,fieldPoly[0])===1)return false;
  return true;
 };
-export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,features,dataset_updated_at,retrieved_at}={}){
+export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,features,dataset_updated_at,retrieved_at,season_start_date,season_end_date}={}){
  const unresolved=reason=>({status:'NOT_RESOLVED',reason,country_code:null,agricultural_region_code:null,agricultural_region_name:null,source_id:CBS_AGRICULTURAL_REGIONS.id,source_version:CBS_AGRICULTURAL_REGIONS.version,source_url:CBS_AGRICULTURAL_REGIONS.url,source_license:CBS_AGRICULTURAL_REGIONS.license,source_manifest_sha256:CBS_REGION_HASH,source_content_sha256:null,boundary_sha256:boundary_sha256??null,spatial_relation:'NOT_ESTABLISHED',scientific_qualification:'NOT_ESTABLISHED',action_authority:false});
  const field=geometryPolygons(field_geometry);
  if(!field||!/^[a-f0-9]{64}$/.test(boundary_sha256??''))return unresolved('FIELD_BOUNDARY_INVALID_OR_MISSING');
@@ -138,8 +138,14 @@ export function resolveGeoxAgriculturalRegionV1({field_geometry,boundary_sha256,
  if(typeof dataset_updated_at!=='string'||!Number.isFinite(Date.parse(dataset_updated_at))||new Date(dataset_updated_at).toISOString()!==dataset_updated_at||dataset_updated_at!==CBS_AGRICULTURAL_REGIONS.source_updated_at||typeof retrieved_at!=='string'||!Number.isFinite(Date.parse(retrieved_at))||Date.parse(dataset_updated_at)>Date.parse(retrieved_at))return unresolved('CBS_AGRICULTURAL_REGION_SOURCE_METADATA_INVALID');
  const candidates=features.filter(f=>f?.type==='Feature'&&/^\d{4}$/.test(String(f.properties?.jaarcode??''))&&Number(f.properties.jaarcode)>=2016&&Number(f.properties.jaarcode)<=2026&&/^LB[A-Z0-9]{2,8}$/.test(f.properties?.statcode??'')&&typeof f.properties?.statnaam==='string'&&geometryPolygons(f.geometry));
  if(!candidates.length)return unresolved('CBS_AGRICULTURAL_REGION_NOT_AVAILABLE');
- const latestYear=Math.max(...candidates.map(f=>Number(f.properties.jaarcode)));
+ // Undated lookups retain the historical discovery behaviour only.
+ const dated=season_start_date!==undefined||season_end_date!==undefined;
+ const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+ if(dated&&(!day(season_start_date)||!day(season_end_date)||season_start_date>season_end_date||
+    season_start_date.slice(0,4)!==season_end_date.slice(0,4)))return unresolved('SEASON_EDITION_NOT_UNIQUE');
+ const latestYear=dated?Number(season_start_date.slice(0,4)):Math.max(...candidates.map(f=>Number(f.properties.jaarcode)));
  const latestCandidates=candidates.filter(f=>Number(f.properties.jaarcode)===latestYear);
+ if(!latestCandidates.length)return unresolved('SEASON_EDITION_UNAVAILABLE');
  const matches=latestCandidates.filter(f=>fullyContained(field,geometryPolygons(f.geometry)));
  if(matches.length!==1)return unresolved(matches.length?'FIELD_BOUNDARY_INTERSECTS_MULTIPLE_AGRICULTURAL_REGIONS':'NO_SINGLE_AGRICULTURAL_REGION_CONTAINS_FIELD');
  const f=matches[0],props={statcode:f.properties.statcode,statnaam:f.properties.statnaam,jaarcode:String(f.properties.jaarcode),rubriek:f.properties.rubriek};

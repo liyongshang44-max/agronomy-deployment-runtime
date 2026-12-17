@@ -126,3 +126,72 @@ await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({metadata:
 await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({foreign:true})),/CBS_SOURCE_PAGINATION_INVALID/);
 await assert.rejects(fetchGeoxAgriculturalRegionEditionV1(editionMock({drift:true})),/CBS_SOURCE_CHANGED_DURING_FETCH/);
 console.log('ADR_CBS_PUBLIC_EDITION_ACQUISITION_TEST_ONLY=PASS');
+
+// Synthetic server releases test applicability, not a claim of commercial rights.
+const period={...season,start_date:'2026-04-01',end_date:'2026-10-31'};
+const feature=(year,code,x)=>({...regionFeature,properties:{...regionFeature.properties,jaarcode:year,statcode:code,statnaam:code},
+ geometry:{type:'Polygon',coordinates:[[[x,51.9],[x+.2,51.9],[x+.2,52.1],[x,52.1],[x,51.9]]]}});
+const edition={features:[feature(2025,'LB1001',3.9),feature(2026,'LB1002',3.9),feature(2026,'LB1003',4.9)],
+ dataset_updated_at:regionResolution.source_updated_at,retrieved_at:regionResolution.retrieved_at};
+const request={program,evidence:a,season:period,boundary:{...br,region_resolution:null},edition,soil_report:report([pa,pc])};
+const release={status:'ACTIVE',source_id:'fixture-extension',version:'r2',approval_ref:'fixture-only',content_sha256:sha('v2'),
+ rights:'ADVICE_REUSE_ALLOWED_WITH_ATTRIBUTION',attribution:'TEST_ONLY isolated source',issued_at:'2025-01-01T00:00:00.000Z',
+ valid_from:'2026-01-01',valid_to:'2026-12-31',country_code:'NL',region_code:'LB1002',crop_code:'CORN',product_type:'GRAIN_MAIZE',
+ method:'P_AL+P_CACL2',consumer:routed.source_routes.phosphorus_potassium.reference,
+ method_manifest:routed.source_routes.phosphorus_potassium.source_manifest_sha256,variety:null};
+const releases=[release,{...release,version:'r1',content_sha256:sha('v1'),region_code:'LB1001',valid_from:'2025-01-01',valid_to:'2025-12-31'},
+ {...release,source_id:'second-region',region_code:'LB1003',content_sha256:sha('other')}];
+const select=(over={},list=releases)=>match({...request,...over},()=>list).phosphorus_binding;
+assert.equal(select().source.version,'r2');
+const previous={...period,start_date:'2025-03-01',end_date:'2025-09-30'};
+assert.equal(select({season:previous}).source.version,'r1');
+const east={...request.boundary,geometry:{type:'Polygon',coordinates:[fieldGeometry.coordinates[0].map(([x,y])=>[x+1,y])]},boundary_sha256:sha('east')};
+const eastReport=report([pa,pc]);eastReport.report.metadata.boundary_sha256=east.boundary_sha256;
+assert.equal(select({boundary:east,soil_report:eastReport}).source.id,'second-region');
+assert.equal(select({season}).source,null);
+assert.equal(select({season:{...previous,end_date:period.end_date}}).source,null);
+assert.equal(select({},[release,release]).status,'AMBIGUOUS_RELEASE');
+for(const patch of [{rights:'UNKNOWN'},{status:'REVOKED'},{valid_to:'2026-07-01'},{method_manifest:sha('wrong')},{variety:'other'},{issued_at:'2027-01-01T00:00:00.000Z'}])
+ assert.equal(select({},[{...release,...patch}]).source,null);
+for(const patch of [{method:'P_AL'},{unit:'ppm'},{depth_bottom_cm:30},{sample_id:'other'}])
+ assert.equal(select({soil_report:report([pa,{...pc,...patch}])}).status,'PAIRED_METHOD_REQUIRED');
+assert.equal(select({},[...releases].reverse()).source.release_sha256,select().source.release_sha256);
+assert.throws(()=>select({season:{...period,season_id:'other'}}),/KNOWLEDGE_SEASON_MISMATCH/);
+console.log('ADR_SEASON_REGION_METHOD_RELEASE_TEST_ONLY=PASS');
+
+// Overlay the exact #244 module beside this test when running the stacked check.
+if(process.env.ADR_TEST_WITH_PK==='1'){
+ const {evaluateGeoxMatchedPhosphorusV1:evaluate}=await import('./production-evidence-v1.mjs');
+ const {evaluateNlMaizePKReferenceV1}=await import('./nl-maize-pk-reference-v1.mjs');
+ const ref={scope,season_id:period.season_id,issued_at:cutoff};
+ const deps={readApprovedSources:()=>releases,evaluateNlMaizePKReferenceV1,
+  site:{...ref,fact_id:'site',content_sha256:sha('site'),region:'NL',boundary_sha256:br.boundary_sha256,
+   source_catalog_version:routed.knowledge_catalog.catalog_version,source_rights_status:release.rights,reference_applicability:'NL_MAIZE_PK_METHOD_CONFIRMED'},
+  inputs:{...ref,fact_id:'ledger',content_sha256:sha('ledger'),complete:true,broadcast_p2o5_kg_ha:0,row_p2o5_kg_ha:5,total_row_n_kg_ha:0,committed_k2o_kg_ha:0}};
+ const support=r=>({...ref,fact_id:r.report.metadata.confirmation_fact_id,content_sha256:r.report.metadata.candidate_sha256,
+  sample_id:pa.sample_id,sampled_at:'2026-12-01T09:00:00.000Z',depth_top_cm:0,depth_bottom_cm:10,representative:true});
+ const first={...deps,soil:support(request.soil_report)};
+ const original=evaluate(request,first);
+ const changedRequest={...request,soil_report:report([pa,{...pc,value:3}],2)};
+ const revised=evaluate(changedRequest,{...deps,soil:support(changedRequest.soil_report)});
+ assert.equal(original.result.phosphorus.candidate.p2o5_kg_ha,20);
+ assert.equal(revised.result.phosphorus.candidate.p2o5_kg_ha,13);
+ assert.notEqual(original.result_sha256,revised.result_sha256);
+ assert.deepEqual(evaluate(request,first),original);
+ assert.equal(evaluate(changedRequest,first).result,null);
+ assert.equal(evaluate(request,{...first,readApprovedSources:()=>[]}).result,null);
+ assert.equal(evaluate(request,{...first,inputs:{...first.inputs,season_id:'other'}}).result,null);
+ assert.equal(evaluate(request,{...first,soil:{...first.soil,scope:{...scope,tenant_id:'other'}}}).result,null);
+ const otherScope={...scope,tenant_id:'other-tenant',field_id:'other-field'};
+ const otherProgram={...program,fact_id:'other-program',payload:{...program.payload,...otherScope,season_id:'other-season'}};
+ const otherRequest={...request,program:otherProgram,evidence:project({program:otherProgram,decision_cutoff:cutoff}),
+  boundary:{...east,...otherScope},soil_report:{...eastReport,scope:otherScope},season:{...period,season_id:'other-season'}};
+ assert.equal(evaluate(otherRequest,first).result,null);
+ const moved=x=>({...x,scope:otherScope,season_id:'other-season'});
+ const other=evaluate(otherRequest,{...deps,site:{...moved(deps.site),boundary_sha256:east.boundary_sha256},
+  inputs:moved(deps.inputs),soil:moved(support(eastReport))});
+ assert.equal(other.routing.phosphorus_binding.source.id,'second-region');
+ assert.equal(other.result.phosphorus.candidate.p2o5_kg_ha,20);
+ assert.notEqual(other.result_sha256,original.result_sha256);
+ console.log('ADR_PK_REEVALUATION_TEST_ONLY=PASS',original.result.phosphorus.candidate.p2o5_kg_ha,revised.result.phosphorus.candidate.p2o5_kg_ha);
+}
