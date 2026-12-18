@@ -228,7 +228,7 @@ export const qualificationFixtureFields=Object.freeze([
 export const qualificationFixtureSlot='verified-slot';
 export const qualificationFixtureOriginal=TEXT;
 export const qualificationFixtureVariety=PARAMETERS.variety_name;
-export async function listenCustomerOriginalToBasisFixture({openState,reopenState}={}){
+export async function listenCustomerOriginalToBasisFixture({openState,reopenState,hasCurrentAdmin=()=>true}={}){
  const ledger=new AuthorityLedger(), bootstrap=new SourceRegistry({ledger});
  const owner={principalId:'fixture-rights-admin',type:'USER',organizationId:'org-a',tenantId:'tenant-a',programIds:[]};
  const admin={...owner,principalId:'fixture-customer-admin'};
@@ -256,7 +256,7 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
  const principalKey=p=>JSON.stringify({principalId:p.principalId,type:p.type,organizationId:p.organizationId,tenantId:p.tenantId??null,programIds:[...p.programIds].sort()});
  const uploadOps=['customerSourceOriginalIntake','customerSourceOriginalReadback'];
  const ops=new Map([[principalKey(admin),uploadOps],[principalKey(foreign),uploadOps],[principalKey(manager),['customerSourceReviewedSowingActivation']]]);
- const resolveOriginalAdmission=({actor,slotId,operation})=>slotId===qualificationFixtureSlot&&actor.tenantId===admin.tenantId&&actor.principalId===admin.principalId
+ const resolveOriginalAdmission=({actor,slotId,operation})=>slotId===qualificationFixtureSlot&&actor.tenantId===admin.tenantId&&actor.principalId===admin.principalId&&hasCurrentAdmin({actor,slotId,operation})===true
   ?{status:'ACTIVE',principalId:admin.principalId,organizationId:admin.organizationId,tenantId:admin.tenantId,slotId,operation,
    admissionId:'fixture-original-admission',sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,rightsEvaluator:owner,
    artifactId:'artifact.http-multifield-fixture',artifactVersion:'1',originalHash,mediaType:'text/plain',purpose:intakeUse,
