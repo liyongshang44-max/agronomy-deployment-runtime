@@ -1,10 +1,11 @@
+// Native TEST_ONLY host composition; integrations use the host, not authority imports.
 // Unmounted TEST_ONLY bridge. Reviewed structured originals only, no text/PDF
 // interpretation, authority issuance, route registration or bundle publication.
 import { createHash } from 'node:crypto';
-import { sameAuthorityRef } from '../../../packages/contracts/src/authority.mjs';
-import { SourceRegistry, sourceContentHash } from '../../../packages/source-registry/src/index.mjs';
-import { validateQualifiedKnowledgeAuthority } from '../../../packages/knowledge-registry/src/qualified-authority.mjs';
-import { evaluateRightsReadOnly } from '../../../packages/rights-authority/src/index.mjs';
+import { sameAuthorityRef } from '../../packages/contracts/src/authority.mjs';
+import { SourceRegistry, sourceContentHash } from '../../packages/source-registry/src/index.mjs';
+import { validateQualifiedKnowledgeAuthority } from '../../packages/knowledge-registry/src/qualified-authority.mjs';
+import { evaluateRightsReadOnly } from '../../packages/rights-authority/src/index.mjs';
 
 const USAGE='CUSTOMER_INTERNAL_TEST_ONLY_SOWING_REFERENCE';
 const fieldKeys=['tenant_id','project_id','group_id','field_id'];

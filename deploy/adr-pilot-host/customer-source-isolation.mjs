@@ -1,8 +1,8 @@
 // Isolated loopback test entry point. Never imported by the pilot server.
 // Uses the pilot's trusted token binding shape, without SYNTHETIC_SMOKE bypass.
 import { createServer } from 'node:http';
-import { createCustomerPrivateOriginalIntakeV1 } from '../../adapters/geox/src/customer-private-original-intake-v1.mjs';
-import { createReviewedSowingFieldProjectionV1 } from '../../adapters/geox/src/reviewed-sowing-field-projection-v1.mjs';
+import { createCustomerPrivateOriginalIntakeV1 } from './customer-private-original-intake-v1.mjs';
+import { createReviewedSowingFieldProjectionV1 } from './reviewed-sowing-field-projection-v1.mjs';
 
 const routes=new Map([
  ['/test-only/customer-sources/original','customerSourceOriginalIntake'],

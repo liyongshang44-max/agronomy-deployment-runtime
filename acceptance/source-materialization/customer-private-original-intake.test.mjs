@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { AuthorityLedger } from '../../packages/provenance/src/index.mjs';
 import { ExactArtifactStore, SourceRegistry, sourceContentHash } from '../../packages/source-registry/src/index.mjs';
 import { publishRightsPolicy, publishRightsGrant } from '../../packages/rights-authority/src/index.mjs';
-import { createCustomerPrivateOriginalIntakeV1 } from '../../adapters/geox/src/customer-private-original-intake-v1.mjs';
+import { createCustomerPrivateOriginalIntakeV1 } from '../../deploy/adr-pilot-host/customer-private-original-intake-v1.mjs';
 
 const A={organizationId:'fixture-org',tenantId:'tenant-a'}, B={organizationId:'fixture-org',tenantId:'tenant-b'};
 const user={...A,principalId:'fixture-user',type:'USER'};

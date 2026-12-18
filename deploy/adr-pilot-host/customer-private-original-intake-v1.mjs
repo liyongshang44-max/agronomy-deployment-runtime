@@ -1,12 +1,13 @@
+// Native TEST_ONLY host composition; integrations use the host, not authority imports.
 // Customer-private source original intake boundary; not mounted by a host.
 // Source registration, applicability, qualification and publication remain separate.
 // This adapter is synchronous: it uses the existing content-addressed store + ledger,
 // not a cross-store transaction. A durable host must supply trusted scoped ports and
 // handle interrupted/orphan object writes before exposing this operation.
-import { SourceRegistry, sourceContentHash } from '../../../packages/source-registry/src/index.mjs';
-import { sameAuthorityRef } from '../../../packages/contracts/src/authority.mjs';
-import { evaluateRightsReadOnly } from '../../../packages/rights-authority/src/index.mjs';
-import { semanticHash } from '../../../packages/canonicalization/src/index.mjs';
+import { SourceRegistry, sourceContentHash } from '../../packages/source-registry/src/index.mjs';
+import { sameAuthorityRef } from '../../packages/contracts/src/authority.mjs';
+import { evaluateRightsReadOnly } from '../../packages/rights-authority/src/index.mjs';
+import { semanticHash } from '../../packages/canonicalization/src/index.mjs';
 
 const PURPOSE = 'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL';
 const LIMIT = 4 * 1024 * 1024;

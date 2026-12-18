@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { publishRightsPolicy, publishRightsGrant } from '../../packages/rights-authority/src/index.mjs';
-import { createReviewedSowingFieldProjectionV1 } from '../../adapters/geox/src/reviewed-sowing-field-projection-v1.mjs';
+import { createReviewedSowingFieldProjectionV1 } from '../../deploy/adr-pilot-host/reviewed-sowing-field-projection-v1.mjs';
 import { AuthorityLedger } from '../../packages/provenance/src/index.mjs';
 import { ExactArtifactStore, SourceRegistry } from '../../packages/source-registry/src/index.mjs';
 import {
