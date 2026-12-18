@@ -1,5 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { request as httpRequest } from 'node:http';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { openDurableCustomerSourceStateV1 } from '../../deploy/adr-pilot-host/customer-source-durable-state.mjs';
 import { publishRightsPolicy,publishRightsGrant } from '../../packages/rights-authority/src/index.mjs';
 import { sourceContentHash } from '../../packages/source-registry/src/index.mjs';
 import { listenIsolatedCustomerSourceHostV1 } from '../../deploy/adr-pilot-host/customer-source-isolation.mjs';
@@ -238,7 +243,13 @@ const rights=(ledger,subjectRef,logicalId,ops)=>publishRightsGrant({ledger,logic
  validFrom:t0,validUntil:t1,grantorPrincipal:owner,audit:rightsAudit(logicalId)});
 rights(ledger,source.ref,'right-upload',['ACQUIRE','RETAIN_FULLTEXT']);
 let failOnce=false;
-const state=createIsolatedCustomerSourceStateV1({initialLedger:ledger,beforePublish:()=>{if(failOnce){failOnce=false;throw Error('fixture publication fault');}}});
+const durable=process.argv.includes('--durable');
+const stateRoot=durable?mkdtempSync(join(tmpdir(),'adr-customer-source-')):undefined;
+const statePath=durable?join(stateRoot,'authority.json'):undefined;
+const beforePublish=()=>{if(failOnce){failOnce=false;throw Error('fixture publication fault');}};
+let state=durable
+ ?openDurableCustomerSourceStateV1({statePath,bootstrapLedger:ledger,beforePublish})
+ :createIsolatedCustomerSourceStateV1({initialLedger:ledger,beforePublish});
 const scope={tenant_id:'tenant-a',project_id:'fixture-project',group_id:'fixture-group',field_id:'fixture-field'};
 const season_id='fixture-season';
 const tokenBindings=new Map([['admin-token',admin],['manager-token',manager],['foreign-token',foreign]]);
@@ -251,7 +262,7 @@ const resolveOriginalAdmission=({actor,slotId,operation})=>slotId==='verified-sl
   admissionId:'fixture-original-admission',sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,rightsEvaluator:owner,
   artifactId:'artifact.http-structured-fixture',artifactVersion:'1',originalHash,mediaType:'text/plain',
   purpose:'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL',jurisdiction:'NL',validFrom:t0,validUntil:t1}:null;
-const config={tokenBindings,tokenOperationPolicies,resolveOriginalAdmission,resolveFieldSelection:()=>bound,withTransaction:state.withTransaction,clock:()=>now};
+const config={tokenBindings,tokenOperationPolicies,resolveOriginalAdmission,resolveFieldSelection:()=>bound,withTransaction:request=>state.withTransaction(request),clock:()=>now};
 const call=(server,path,value,token='admin-token')=>new Promise((resolve,reject)=>{
  const bytes=Buffer.from(JSON.stringify(value));
  const req=httpRequest({hostname:'127.0.0.1',port:server.address().port,path,method:'POST',headers:{
@@ -269,7 +280,13 @@ const close=server=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):re
 const off=await listenIsolatedCustomerSourceHostV1();
 try{await result(off,original,upload,404,'CUSTOMER_SOURCE_NOT_ENABLED');}finally{await close(off);}
 await assert.rejects(()=>listenIsolatedCustomerSourceHostV1({enabled:true}),{code:'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED'});
-const server=await listenIsolatedCustomerSourceHostV1({...config,enabled:true});
+let server=await listenIsolatedCustomerSourceHostV1({...config,enabled:true});
+const restart=async()=>{
+  await close(server);
+  state.close();
+  state=openDurableCustomerSourceStateV1({statePath,beforePublish});
+  server=await listenIsolatedCustomerSourceHostV1({...config,enabled:true});
+};
 try{
  assert.equal(server.address().address,'127.0.0.1');
  await result(server,original,upload,401,'CUSTOMER_SOURCE_UNAUTHENTICATED',null);
@@ -283,9 +300,19 @@ try{
  await result(server,original,{...upload,slotId:'unassigned'},403,'CUSTOMER_SOURCE_SELECTION_DENIED');
  await result(server,activate,field,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
  const initial=state.counts();
+ const initialDisk=durable?readFileSync(statePath):null;
+ if(durable) {
+  assert.equal(statSync(statePath).mode & 0o777, 0o600);
+  assert.throws(()=>openDurableCustomerSourceStateV1({statePath}), /STATE_ALREADY_OPEN/);
+ }
  failOnce=true;
  await result(server,original,upload,503,'CUSTOMER_SOURCE_PERSISTENCE_UNCONFIRMED');
  assert.deepEqual(state.counts(),initial);
+ if(durable) {
+  assert.deepEqual(readFileSync(statePath),initialDisk);
+  await restart();
+  assert.deepEqual(state.counts(),initial);
+ }
  await result(server,readback,receiptRequest,404,'CUSTOMER_SOURCE_NOT_RETAINED');
  const receipt=await result(server,original,upload,201);
  assert.equal(receipt.originalHash,originalHash);assert.equal(receipt.scientificUse,'NOT_GRANTED_BY_INTAKE');
@@ -294,6 +321,26 @@ try{
  assert.deepEqual(await result(server,original,upload,201),receipt);
  assert.equal(state.counts().objects,1);assert.equal(state.counts().records.SourceArtifact,1);
  assert.equal(state.counts().records.QualifiedKnowledge,undefined);
+ if(durable) {
+  await restart();
+  assert.deepEqual(await result(server,readback,receiptRequest,200),receipt);
+  await result(server,readback,receiptRequest,403,'CUSTOMER_SOURCE_SELECTION_DENIED','foreign-token');
+  state.withTransaction({write:false,run:({artifactStore})=>{
+   assert.throws(()=>artifactStore.getForScope({organizationId:foreign.organizationId,tenantId:foreign.tenantId},originalHash),
+    /SCOPED_EXACT_BYTES_UNAVAILABLE/);
+  }});
+  const imported=new URL('../../deploy/adr-pilot-host/customer-source-durable-state.mjs',import.meta.url).href;
+  await close(server);
+  state.close();
+  const snapshot=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',
+   'import {openDurableCustomerSourceStateV1 as open} from '+JSON.stringify(imported)+';'
+   +'const s=open({statePath:process.argv[1]}); console.log(JSON.stringify(s.counts())); s.close();',statePath],{encoding:'utf8'}));
+  assert.equal(snapshot.records.SourceArtifact,1);
+  assert.equal(snapshot.objects,1);
+  assert.throws(()=>openDurableCustomerSourceStateV1({statePath,bootstrapLedger:ledger}),{code:'EEXIST'});
+  state=openDurableCustomerSourceStateV1({statePath,beforePublish});
+  server=await listenIsolatedCustomerSourceHostV1({...config,enabled:true});
+ }
  await result(server,activate,field,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
  intakeActive=false;
  await result(server,readback,receiptRequest,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
@@ -311,6 +358,7 @@ try{
  bound={status:'ACTIVE',scope,season_id,field_grant_ref:'fixture-field-sowing-use',boundary_sha256:'b'.repeat(64),
   organizationId:admin.organizationId,principalId:admin.principalId,usage:USE.use,issued_at:t0,valid_from:t0,valid_until:t1,jurisdiction:'NL',
   qualifiedKnowledgeRef:q.ref,originalRef:receipt.originalRef,rightsPolicyRef:rightsPolicy.ref,rightsEvaluator:owner,saved};
+ if(durable) await restart();
  const beforeActivation=state.counts();
  const activated=await result(server,activate,field,200);
  assert.equal(activated.status,'QUALIFIED_REFERENCE_PROJECTED_TEST_ONLY');
@@ -323,5 +371,20 @@ try{
  await result(server,activate,field,403,'CUSTOMER_SOURCE_SELECTION_DENIED','foreign-token');
  now=Date.parse(t1);
  await result(server,activate,field,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
+ if(durable) {
+  const current=readFileSync(statePath,'utf8');
+  writeFileSync(statePath+'.prev',current,{mode:0o600});
+  const payload=JSON.parse(current);
+  payload.objects[0].bytes='d3Jvbmc=';
+  writeFileSync(statePath,JSON.stringify(payload));
+  await result(server,readback,receiptRequest,503,'CUSTOMER_SOURCE_PERSISTENCE_UNCONFIRMED');
+  state.close();
+  assert.throws(()=>openDurableCustomerSourceStateV1({statePath}), /STATE_INTEGRITY_REJECTED/);
+  console.log('PASS DURABLE_HTTP_SCOPED_ORIGINAL_NATIVE_REVIEW_RESTART_ROLLBACK_CORRUPTION_TEST_ONLY');
+ }
  console.log('PASS HTTP_CUSTOMER_ADMIN_ORIGINAL_COMMIT_ROLLBACK_READBACK_AND_INDEPENDENT_NATIVE_ACTIVATION_TEST_ONLY');
-}finally{await close(server);}
+}finally{
+ if(server.listening) await close(server);
+ state.close?.();
+ if(stateRoot) rmSync(stateRoot,{recursive:true,force:true});
+}

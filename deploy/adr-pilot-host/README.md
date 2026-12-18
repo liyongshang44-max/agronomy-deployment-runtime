@@ -170,3 +170,31 @@ It does not claim commercial validation.
 
 ## GEOX A07 bounded customer evidence (candidate, no deployment approval)
 Private server-to-server POST /v1/customer-evidence/resolve is read-only, outside the frozen P01 write surface. It authenticates the exact original A07 principal and requires a live trusted resolveCustomerEvidenceGrant port on runtime, absent by default. No request-supplied grant or recovered metadata can enable display. The port must resolve current owner approval, exact manager scope, principal, receipt/Release/member set and approved member projection hashes, exact inspection and artifact RightsPolicy references, evaluator and jurisdiction. Freshness <=60s. Native current Deployment, QualifiedKnowledge, inspection and hardened current rights evaluation all run before display; unsupported obligations deny. No raw source bytes, Ledger record, A08, scientific applicability or action. Initial bounded support only for full releases of QualifiedKnowledge with explicit CORN/SOYBEAN member classifications; DerivedKnowledge and filtered releases HOLD. Actual live owner port, IAM and grant issuance remain separate and are not provisioned by this patch. The host operation allowlist is a second, independent boundary: the A07-only service Principal may reach only A07 retrieval and the read-only evidence resolver, not the generic A08 applicability route.
+
+
+## TEST_ONLY customer original durability (isolated harness only)
+
+The existing loopback customer-source harness can use
+`openDurableCustomerSourceStateV1({statePath, bootstrapLedger})` from
+`customer-source-durable-state.mjs`. Provide a new absolute file path in a
+service-owned local POSIX directory with mode 0700. An explicit bootstrap
+requires an ADR ledger whose scoped originals are not already in another store.
+It will never overwrite a checkpoint. On reopen after `close()`, use the same
+path without a bootstrap ledger. Missing or corrupt canonical files fail
+closed, without reading a backup or replacing them.
+
+The transaction port is unchanged: `withTransaction({write,run})` is sync,
+and receives the ADR ledger and tenant-scoped artifact store. The isolated
+adapter commits existing native ADR recovery records and matched exact original
+bytes in one private file using staged fsync/rename and directory fsync.
+References, use authorization and review semantics are unchanged. No routes
+are enabled by this adapter. It supports one isolated host per local
+directory; there is no cross-process/shared-volume fencing, backup
+qualification, real-customer approval or production deployment. A caller
+must not reuse the directory for live operations.
+
+To run the original suite against the new adapter on Node 24:
+
+```sh
+node acceptance/source-materialization/customer-source-isolation-http.test.mjs --durable
+```
