@@ -34,3 +34,31 @@ const late={...input,stage:mk('stage-late',{phase:'V3_V4',exceptionally_cold_wet
 const d=run(late);assert.deepEqual(d.remaining_effective_n_kg_ha,[50,50]);assert.equal(d.candidate.kind,'TOPDRESSING');assert.equal(run({...late,soil:{...late.soil,value:175}}).candidate,null);
 assert.equal(run({...late,stage:{...late.stage,exceptionally_cold_wet_spring:false}}).status,'NOT_EVALUATED');assert.equal(run({...input,soil:{...input.soil,unit:'mg/kg'}}).status,'NOT_EVALUATED');assert.equal(run({...input,credits:null}).status,'NOT_EVALUATED');assert.equal(run({...input,site:{...input.site,region:'US'}}).status,'NOT_EVALUATED');assert.equal(run({...input,evidence:{...evidence,product_type:'SILAGE_MAIZE'}}).status,'NOT_EVALUATED');assert.equal(run({...input,fertilizer:{...input.fertilizer,p2o5_mass_pct:5}}).candidate.product_rate_kg_ha,null);assert.equal(run({...input,test_only:false}).status,'NOT_EVALUATED');assert.equal(a.phosphorus,null);assert.equal(a.potassium,null);assert.equal(a.action_authority,false);
 console.log(JSON.stringify({node:process.version,fixture_only:true,assertions:'PASS',base:a,corrected:b,range:c,late:d},null,2));
+
+const v2={...catalogSite,source_catalog_version:'GEOX_PRODUCTION_KNOWLEDGE_CATALOG_V2'};
+const refused=(site,soil,reason,stage=input.stage)=>{
+ const out=run({...catalogInput,site,soil,stage});
+ assert.equal(out.status,'NOT_EVALUATED');
+ assert.equal(out.reason,reason);
+ assert.equal(out.candidate,undefined);
+ assert.deepEqual(out.measures,[]);
+};
+for(const version of ['UNKNOWN',null,'',undefined])
+ refused({...v2,source_catalog_version:version},catalogInput.soil,'NMIN_CATALOG_VERSION_REQUIRED');
+refused(input.site,catalogInput.soil,'NMIN_CATALOG_VERSION_REQUIRED');
+for(const change of [{source_version:'2013'},{source_id:'other'},{source_url:'https://example.invalid'}])
+ refused({...v2,...change},catalogInput.soil,'NMIN_ADVICE_SOURCE_MISMATCH');
+refused({...v2,region:'US'},catalogInput.soil,'REFERENCE_SCOPE_NOT_ESTABLISHED');
+refused({...v2,source_method_profiles:[...catalogProfiles,cacl2Profile]},catalogInput.soil,'NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG');
+refused({...v2,source_method_profiles:[{...cacl2Profile,soil_to_extractant_ratio:'1:2 v/v'}]},catalogInput.soil,'NMIN_METHOD_PROFILE_NOT_BOUND_TO_CATALOG');
+for(const change of [{scope:{...scope,field_id:'other'}},{season_id:'other'},{issued_at:'2027-01-01T00:00:00.000Z'}])
+ refused(v2,{...catalogInput.soil,...change},'NMIN_REPORT_SCOPE_OR_TIME_INVALID');
+for(const profile of catalogProfiles){
+ const soil={...catalogInput.soil,method:profile.code,method_profile_id:profile.id,method_profile_sha256:profile.profile_sha256};
+ refused(v2,soil,'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED');
+ refused(v2,{...soil,depth_bottom_cm:90},'NMIN_INPUT_NOT_APPLICABLE');
+ refused(v2,{...soil,unit:'mg/kg'},'NMIN_INPUT_NOT_APPLICABLE');
+ refused(v2,soil,'NMIN_INPUT_NOT_APPLICABLE',late.stage);
+ refused(v2,{...soil,depth_bottom_cm:60,timing_support:late.soil.timing_support},'NMIN_METHOD_CROSSWALK_NOT_ESTABLISHED',late.stage);
+}
+console.log('ADR_NMIN_VERSION_SCOPE_METHOD_AND_STAGE=PASS');
