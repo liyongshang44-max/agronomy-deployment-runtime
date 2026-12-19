@@ -33,3 +33,11 @@ test('denies actual data, long scope, change or withdrawal during resolution',()
     assert.equal(build({readCurrentApproval:()=>n++ ? {...approval,...p} : approval})(request),null);
   }
 });
+test('readback is separately approved and native grant cannot outlive window',()=>{
+  const read='READBACK_ORIGINAL';
+  const requested={...request,operation:read};
+  const native={...grant,operation:read};
+  assert.equal(build({resolveNativeAdmission:()=>native})(requested),native);
+  assert.equal(build({readCurrentApproval:()=>({...approval,operations:[operation]}),resolveNativeAdmission:()=>native})(requested),null);
+  assert.equal(build({resolveNativeAdmission:()=>({...native,validUntil:'2026-12-19T08:00:00.001Z'})})(requested),null);
+});
