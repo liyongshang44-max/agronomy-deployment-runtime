@@ -23,7 +23,7 @@ export function createGuardedCustomerOriginalPortV1({state,binding,resolveOrigin
   return {subject,slotId,check};
  }
 
- function transaction({ledger,artifactStore},subject){
+ function transaction({ledger,artifactStore},subject,onAdmission=()=>{}){
   const session=Object.freeze({});
   const readCurrentApproval=createNativeOriginalAcceptanceApprovalV1({ledger,binding:b});
   const admission=createIsolatedCustomerOriginalAdmissionV1({...b,readCurrentApproval,resolveNativeAdmission:query=>{
@@ -31,7 +31,11 @@ export function createGuardedCustomerOriginalPortV1({state,binding,resolveOrigin
    return grant&&sameAuthorityRef(grant.sourceRef,b.sourceRef)?grant:null;
   }});
   const api=createCustomerPrivateOriginalIntakeV1({ledger,artifactStore,clock,
-   authenticateCustomer:current=>current===session?subject:null,resolveOriginalAdmission:admission});
+   authenticateCustomer:current=>current===session?subject:null,resolveOriginalAdmission:query=>{
+    const grant=admission(query);
+    onAdmission(grant);
+    return grant;
+   }});
   return {api,session,admission};
  }
 
@@ -43,16 +47,15 @@ export function createGuardedCustomerOriginalPortV1({state,binding,resolveOrigin
    let verifyApproval;
    return state.withGuardedWrite({
     run:ctx=>{
-     const {api,session,admission}=transaction(ctx,subject);
-     // Freeze the original business admission selected by the native intake.
-     const current=()=>admission({actor:subject,slotId,operation:'INTAKE_ORIGINAL',
-      at:new Date(clock()).toISOString()});
+     // Snapshot the exact admission actually used by native intake, not a preview.
+     let first;
      const key=grant=>grant&&JSON.stringify([grant.admissionId,grant.artifactId,grant.artifactVersion,
-      grant.originalHash,grant.mediaType,grant.rightsPolicyRef,grant.sourceRef,grant.validFrom,grant.validUntil]);
-     const first=key(current());
-     if(!first)throw denied();
+      grant.originalHash,grant.mediaType,grant.rightsPolicyRef,grant.sourceRef,grant.validFrom,grant.validUntil,
+      grant.rightsEvaluator,grant.purpose,grant.jurisdiction]);
+     const {api,session,admission}=transaction(ctx,subject,grant=>{first=key(grant);});
      const receipt=api.intakeOriginal(session,{slotId,bytes});
-     verifyApproval=()=>key(current())===first;
+     verifyApproval=()=>!!first&&key(admission({actor:subject,slotId,operation:'INTAKE_ORIGINAL',
+      at:new Date(clock()).toISOString()}))===first;
      return receipt;
     },
     assertBeforeCommit:async()=>await check()===true && !!verifyApproval?.()
