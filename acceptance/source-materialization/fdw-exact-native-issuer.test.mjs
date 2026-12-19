@@ -29,3 +29,38 @@ test('native fixture scopes grants to verified immutable FDW claims and revokes'
   await assert.rejects(fixture.port.readbackOriginal(req));
  }finally{fixture?.close();await rm(d,{recursive:true,force:true});}
 });
+
+test('persisted uploaded original needs separate live review and yields exact field projection',async()=>{
+ const d=await mkdtemp(join(tmpdir(),'fdw-reviewed-'));
+ const {qualificationFixtureOriginal}=await import('./customer-original-to-basis.fixture.mjs');
+ const issuer='https://auth.fdw.localhost:18443/realms/fdw-local', organizationId='test-org',tenantId='test-tenant';
+ const id=n=>'4312cb09-2592-4dcc-8e37-7728d1bbd76'+n;
+ const claims=subject=>({issuer,subject,organizationId,tenantId});
+ const scope={tenant_id:tenantId,project_id:'p-exact',group_id:'g-exact',field_id:'f-exact'};
+ const season_id='season-exact', slotId='test-slot';
+ const valid_from=new Date().toISOString(),valid_until=new Date(Date.now()+600_000).toISOString();
+ const {schema,density,depth_cm,...saved}=JSON.parse(qualificationFixtureOriginal);
+ let fieldActive=true,fixture;
+ const selection=()=>fieldActive?{status:'ACTIVE',usage:'CUSTOMER_INTERNAL_TEST_ONLY_SOWING_REFERENCE',scope,season_id,
+  organizationId,principalId:id(4),field_grant_ref:'field-grant-exact',boundary_sha256:'a'.repeat(64),
+  valid_from,valid_until,issued_at:valid_from,jurisdiction:'NL',saved}:null;
+ const request={manager:claims(id(4)),scope,season_id,resolveFieldSelection:selection};
+ try {
+  fixture=await issueNativeFdWOriginalFixture({statePath:join(d,'state.json'),expected:{...claims(id(1)),slotId},session:{},
+   originalUtf8:qualificationFixtureOriginal,verifyCurrentApplicant:async()=>claims(id(1)),
+   reviewAuthority:{reviewerSubject:id(2),approverSubject:id(3),managerSubject:id(4),verifyReviewer:async s=>claims(s),verifyApprover:async s=>claims(s)}});
+  const receipt=await fixture.port.intakeOriginal({actor:fixture.actor,slotId,bytes:Buffer.from(qualificationFixtureOriginal),assertCurrent:async()=>true});
+  assert.throws(()=>fixture.projectReviewedOriginal(request));
+  await assert.rejects(fixture.reviewUploadedOriginal({reviewerSession:id(1),approverSession:id(3)}));
+  assert.throws(()=>fixture.projectReviewedOriginal(request));
+  const reviewed=await fixture.reviewUploadedOriginal({reviewerSession:id(2),approverSession:id(3)});
+  assert.deepEqual(reviewed.originalRef,receipt.originalRef);
+  const p=fixture.projectReviewedOriginal(request);
+  assert.deepEqual(p.common.originalRef,receipt.originalRef);
+  assert.equal(p.reviewed_reference.scope.field_id,scope.field_id);
+  assert.deepEqual(fixture.projectReviewedOriginal({...request,expectedPin:p.reviewed_reference_pin}),p);
+  assert.throws(()=>fixture.projectReviewedOriginal({...request,expectedPin:{...p.reviewed_reference_pin,sha256:'0'.repeat(64)}}));
+  fieldActive=false;
+  assert.throws(()=>fixture.projectReviewedOriginal(request));
+ } finally {fixture?.close();await rm(d,{recursive:true,force:true});}
+});
