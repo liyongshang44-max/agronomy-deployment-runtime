@@ -84,6 +84,15 @@ export async function issueNativeFdWOriginalFixture({statePath,expected,session,
     return exact(r)&&exact(q)&&r.subject===reviewerSubject&&q.subject===approverSubject&&Date.now()<Date.parse(validUntil);
   }});
  }
+ function revokeManagerScientificUse(){
+  const at=new Date().toISOString();
+  return state.withTransaction({write:true,run:({ledger})=>{
+   const ref=ledger.listVersions('RightsGrant','fdw-manager-science-use').find(x=>x.version==='1');
+   if(!ref)throw denied();
+   return publishRightsRevocation({ledger,logicalId:'fdw-manager-science-revoke',version:'1',rightsGrantRef:ref,effectiveAt:at,recordedAt:at,
+    reasonCodes:['TEST_COMPLETE'],revokerPrincipal:owner,audit:audit('fdw-manager-science-revoke',at)});
+  }});
+ }
  function projectReviewedOriginal({manager,scope,season_id,resolveFieldSelection,expectedPin}={}){
   if(!exact(manager)||manager.subject!==reviewAuthority?.managerSubject||
      typeof resolveFieldSelection!=='function')throw denied();
@@ -101,5 +110,5 @@ export async function issueNativeFdWOriginalFixture({statePath,expected,session,
    return projection;
   }});
  }
- return Object.freeze({actor,port,revoke,close:()=>state.close(),expiresAt:validUntil,reviewUploadedOriginal,projectReviewedOriginal});
+ return Object.freeze({actor,port,revoke,close:()=>state.close(),expiresAt:validUntil,reviewUploadedOriginal,projectReviewedOriginal,revokeManagerScientificUse});
 }
