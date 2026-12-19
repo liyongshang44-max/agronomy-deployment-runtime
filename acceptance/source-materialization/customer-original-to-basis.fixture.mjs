@@ -297,7 +297,8 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
    if(!actorKeys.every(k=>selected[k]===request.actor?.[k]))throw Error('FIXTURE_EXACT_FDW_ACTOR_REQUIRED');
    return {...request,actor:admin};
   };
-  const port=()=>createGuardedCustomerOriginalPortV1({state,clock:()=>now,resolveOriginalAdmission,
+  const resolveGuardedAdmission=details=>{const admission=resolveOriginalAdmission(details);return admission&&{...admission,validUntil:'2026-08-15T16:51:00.000Z'};};
+  const port=()=>createGuardedCustomerOriginalPortV1({state,clock:()=>now,resolveOriginalAdmission:resolveGuardedAdmission,
    binding:{mode:'TEST_ONLY',syntheticOnly:true,organizationId:admin.organizationId,tenantId:admin.tenantId,
     principalId:admin.principalId,slotId:qualificationFixtureSlot,acceptanceId:'fixture-guarded-oidc',issuer:owner,
     rightsGrantRef:guardedGrant.ref,sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,jurisdiction:'NL'}});
