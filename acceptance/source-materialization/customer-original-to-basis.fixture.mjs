@@ -61,7 +61,8 @@ function sourceContextProposal() {
   return context;
 }
 
-function qualify({ledger,artifactStore,source,artifact}) {
+export function qualifyCustomerOriginalFixture({ledger,artifactStore,source,artifact, reviewerPrincipalId='reviewer-customer-sowing-bridge', approverPrincipalId='scientific-approver-customer-sowing-bridge'}) {
+  const {organizationId,tenantId}=source.semanticPayload.ownership;
   const sourceRegistry=new SourceRegistry({ledger,artifactStore});
   const compilerDefinition = createDeterministicCompilerDefinition({
     ledger,
@@ -87,10 +88,10 @@ function qualify({ledger,artifactStore,source,artifact}) {
   });
 
   const reviewer = createPrincipal({
-    principalId: 'reviewer-customer-sowing-bridge',
+    principalId: reviewerPrincipalId,
     type: 'USER',
-    organizationId: 'org-a',
-    tenantId: 'tenant-a'
+    organizationId,
+    tenantId
   });
   const reviewerRole = publishBuiltinRoleAssignment({
     ledger,
@@ -98,7 +99,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
     version: '1',
     principal: reviewer,
     role: 'AGRONOMY_REVIEWER',
-    scope: { organizationId: 'org-a', tenantId: 'tenant-a' },
+    scope: { organizationId, tenantId },
     audit: audit('evt-reviewer-role', 'iam-admin')
   });
   const reviewPolicy = publishKnowledgeGovernancePolicy({
@@ -109,7 +110,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
     ownership: source.semanticPayload.ownership,
     visibilityPolicy: [{ principalId: reviewer.principalId }],
     qualificationScope: [{ use: '*' }],
-    deploymentScope: [{ organizationId: 'org-a' }],
+    deploymentScope: [{ organizationId }],
     audit: audit('evt-review-policy', 'iam-admin')
   });
   const reviewAuth = recordAuthorizationDecision({
@@ -118,7 +119,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
       principal: reviewer,
       policy: reviewPolicy,
       roleAssignments: [reviewerRole],
-      authorizationScope: { organizationId: 'org-a', tenantId: 'tenant-a' }
+      authorizationScope: { organizationId, tenantId }
     }),
     audit: audit('evt-review-auth', 'iam-engine', 'SERVICE_ACCOUNT')
   });
@@ -147,10 +148,10 @@ function qualify({ledger,artifactStore,source,artifact}) {
   });
 
   const approver = createPrincipal({
-    principalId: 'scientific-approver-customer-sowing-bridge',
+    principalId: approverPrincipalId,
     type: 'USER',
-    organizationId: 'org-a',
-    tenantId: 'tenant-a'
+    organizationId,
+    tenantId
   });
   const approverRole = publishBuiltinRoleAssignment({
     ledger,
@@ -158,7 +159,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
     version: '1',
     principal: approver,
     role: 'SCIENTIFIC_APPROVER',
-    scope: { organizationId: 'org-a', tenantId: 'tenant-a' },
+    scope: { organizationId, tenantId },
     audit: audit('evt-approver-role', 'iam-admin')
   });
   const qualificationPolicy = publishKnowledgeGovernancePolicy({
@@ -169,7 +170,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
     ownership: source.semanticPayload.ownership,
     visibilityPolicy: [{ principalId: approver.principalId }],
     qualificationScope: [USE],
-    deploymentScope: [{ organizationId: 'org-a' }],
+    deploymentScope: [{ organizationId }],
     audit: audit('evt-qualification-policy', 'iam-admin')
   });
 
@@ -184,6 +185,7 @@ function qualify({ledger,artifactStore,source,artifact}) {
 }
 
 function authorization(env, suffix) {
+  const {organizationId,tenantId}=env.approver;
   return recordAuthorizationDecision({
     ledger: env.ledger,
     decision: authorizeKnowledgeQualification({
@@ -191,13 +193,13 @@ function authorization(env, suffix) {
       policy: env.qualificationPolicy,
       roleAssignments: [env.approverRole],
       qualificationTarget: USE,
-      authorizationScope: { organizationId: 'org-a', tenantId: 'tenant-a' }
+      authorizationScope: { organizationId, tenantId }
     }),
     audit: audit(`evt-auth-${suffix}`, 'iam-engine', 'SERVICE_ACCOUNT')
   });
 }
 
-function decision(env, {
+export function decideCustomerOriginalFixture(env, {
   logicalId,
   disposition,
   reasonCodes = [],
@@ -336,8 +338,8 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
    state.withTransaction({write:true,run:({ledger,artifactStore})=>{
     const artifact=ledger.resolve(uploadReceipt.originalRef);
     assert.equal(artifact.semanticPayload.contentHash,originalHash);
-    const n=qualify({ledger,artifactStore,source,artifact});
-    const allowed=decision(n,{logicalId:'http-native-qualification',disposition:'QUALIFY_USE'});
+    const n=qualifyCustomerOriginalFixture({ledger,artifactStore,source,artifact});
+    const allowed=decideCustomerOriginalFixture(n,{logicalId:'http-native-qualification',disposition:'QUALIFY_USE'});
     qualification=n.service.publishQualifiedKnowledge({qualifiedKnowledgeLogicalId:'http-native-reviewed-knowledge',qualifiedKnowledgeVersion:'1',
      qualificationDecisionRefs:[allowed.ref],audit:audit('http-qualified-knowledge',n.approver.principalId)});
     rights(ledger,artifact.ref,manager,'right-science-use',['READ_FOR_EXTRACTION','EXTRACT_CLAIM','RETAIN_DERIVED'],USE.use);
