@@ -62,5 +62,10 @@ test('persisted uploaded original needs separate live review and yields exact fi
   assert.throws(()=>fixture.projectReviewedOriginal({...request,expectedPin:{...p.reviewed_reference_pin,sha256:'0'.repeat(64)}}));
   fieldActive=false;
   assert.throws(()=>fixture.projectReviewedOriginal(request));
+  fieldActive=true;
+  fixture.revokeManagerScientificUse();
+  assert.throws(()=>fixture.projectReviewedOriginal(request));
+  assert.throws(()=>fixture.projectReviewedOriginal({...request,expectedPin:p.reviewed_reference_pin}));
+  assert.deepEqual(await fixture.port.readbackOriginal({actor:fixture.actor,slotId,assertCurrent:async()=>true}),receipt);
  } finally {fixture?.close();await rm(d,{recursive:true,force:true});}
 });
