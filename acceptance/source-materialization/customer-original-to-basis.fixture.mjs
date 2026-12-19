@@ -228,6 +228,8 @@ export const qualificationFixtureFields=Object.freeze([
 export const qualificationFixtureSlot='verified-slot';
 export const qualificationFixtureOriginal=TEXT;
 export const qualificationFixtureVariety=PARAMETERS.variety_name;
+import {createGuardedCustomerOriginalPortV1} from '../../deploy/adr-pilot-host/customer-original-guarded-port-v1.mjs';
+
 export async function listenCustomerOriginalToBasisFixture({openState,reopenState,hasCurrentAdmin=()=>true}={}){
  const ledger=new AuthorityLedger(), bootstrap=new SourceRegistry({ledger});
  const owner={principalId:'fixture-rights-admin',type:'USER',organizationId:'org-a',tenantId:'tenant-a',programIds:[]};
@@ -247,6 +249,10 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
    rules:operations.map(operation=>({operation,purposes:[purpose],jurisdictions:['NL'],obligations:[]})),
    validFrom:t0,validUntil:t1,grantorPrincipal:owner,audit:rightsAudit(logicalId)});
  }
+ const guardedGrant=publishRightsGrant({ledger,logicalId:'right-isolated-guarded-upload',version:'1',
+  rightsPolicyRef:rightsPolicy.ref,subjectRef:source.ref,grantee:{organizationId:admin.organizationId,tenantId:admin.tenantId,principalId:admin.principalId},
+  rules:['ACQUIRE','RETAIN_FULLTEXT'].map(operation=>({operation,purposes:['CUSTOMER_PRIVATE_ORIGINAL_ISOLATED_ACCEPTANCE_TEST_ONLY'],jurisdictions:['NL'],obligations:[]})),
+  validFrom:t0,validUntil:'2026-08-15T16:51:00.000Z',grantorPrincipal:owner,audit:rightsAudit('right-isolated-guarded-upload')});
  const intakeUse='CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL';
  rights(ledger,source.ref,admin,'right-upload',['ACQUIRE','RETAIN_FULLTEXT'],intakeUse);
  let failOnce=false;
@@ -282,7 +288,24 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
  const activation=field=>request(activate,fieldRequest(field),'fixture-science-read');
  const receiptRequest={slotId:qualificationFixtureSlot};
  const upload={...receiptRequest,original_utf8:TEXT};
- let qualification,receipt;
+ let qualification,receipt,guardedReceipt;
+ const createGuardedOriginalPort=expected=>{
+  const selected=Object.freeze({...expected});
+  const actorKeys=['type','principalId','organizationId','tenantId'];
+  if(selected.type!=='USER'||!actorKeys.every(k=>typeof selected[k]==='string'&&selected[k]))throw Error('FIXTURE_EXACT_FDW_ACTOR_REQUIRED');
+  const select=request=>{
+   if(!actorKeys.every(k=>selected[k]===request.actor?.[k]))throw Error('FIXTURE_EXACT_FDW_ACTOR_REQUIRED');
+   return {...request,actor:admin};
+  };
+  const port=()=>createGuardedCustomerOriginalPortV1({state,clock:()=>now,resolveOriginalAdmission,
+   binding:{mode:'TEST_ONLY',syntheticOnly:true,organizationId:admin.organizationId,tenantId:admin.tenantId,
+    principalId:admin.principalId,slotId:qualificationFixtureSlot,acceptanceId:'fixture-guarded-oidc',issuer:owner,
+    rightsGrantRef:guardedGrant.ref,sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,jurisdiction:'NL'}});
+  return Object.freeze({
+   async intakeOriginal(request){const out=await port().intakeOriginal(select(request));guardedReceipt=out;return out;},
+   readbackOriginal(request){return port().readbackOriginal(select(request));}
+  });
+ };
  const read=()=>request(readback,receiptRequest,'fixture-upload');
  const assertPreflight=async()=>{
   assert.equal((await request(original,upload,'fixture-foreign')).status,403);
@@ -296,6 +319,7 @@ export async function listenCustomerOriginalToBasisFixture({openState,reopenStat
  };
  return {
   get origin(){return 'http://127.0.0.1:'+server.address().port;},
+  createGuardedOriginalPort, guardedReceipt:()=>structuredClone(guardedReceipt),
   uploadToken:'fixture-upload',read,original,readback,upload,assertPreflight,restart,close,
   injectFailedPublish(){failOnce=true;},
   counts:()=>state.counts(),
