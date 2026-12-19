@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openDurableCustomerSourceStateV1 } from '../../deploy/adr-pilot-host/customer-source-durable-state.mjs';
-import { publishRightsPolicy,publishRightsGrant } from '../../packages/rights-authority/src/index.mjs';
+import { publishRightsPolicy,publishRightsGrant,publishRightsRevocation } from '../../packages/rights-authority/src/index.mjs';
 import { sourceContentHash } from '../../packages/source-registry/src/index.mjs';
 import { listenIsolatedCustomerSourceHostV1 } from '../../deploy/adr-pilot-host/customer-source-isolation.mjs';
 import { createIsolatedCustomerSourceStateV1 } from '../../deploy/adr-pilot-host/customer-source-isolated-state.mjs';
@@ -242,8 +242,17 @@ const rights=(ledger,subjectRef,logicalId,ops)=>publishRightsGrant({ledger,logic
  rules:ops.map(operation=>({operation,purposes:[logicalId==='right-upload'?'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL':USE.use],jurisdictions:['NL'],obligations:[]})),
  validFrom:t0,validUntil:t1,grantorPrincipal:owner,audit:rightsAudit(logicalId)});
 rights(ledger,source.ref,'right-upload',['ACQUIRE','RETAIN_FULLTEXT']);
+const exactAcceptance=process.argv.includes('--exact-acceptance');
+const nativeAcceptance=process.argv.includes('--native-acceptance');
+let acceptanceActive=true;
+const acceptanceUntil='2026-08-15T17:51:00.000Z';
+const scopeGrant=nativeAcceptance?publishRightsGrant({ledger,logicalId:'rights.isolated.native.fixture',version:'1',
+ rightsPolicyRef:rightsPolicy.ref,subjectRef:source.ref,grantee:{organizationId:admin.organizationId,tenantId:admin.tenantId,principalId:admin.principalId},
+ rules:['ACQUIRE','RETAIN_FULLTEXT'].map(operation=>({operation,purposes:['CUSTOMER_PRIVATE_ORIGINAL_ISOLATED_ACCEPTANCE_TEST_ONLY'],jurisdictions:['NL'],obligations:[]})),
+ validFrom:t0,validUntil:acceptanceUntil,grantorPrincipal:owner,audit:rightsAudit('http-isolated-rights-grant')}):null;
 let failOnce=false;
 const durable=process.argv.includes('--durable');
+assert.ok(!(exactAcceptance||nativeAcceptance) || !durable,'isolated HTTP intake uses the existing in-memory transaction');
 const stateRoot=durable?mkdtempSync(join(tmpdir(),'adr-customer-source-')):undefined;
 const statePath=durable?join(stateRoot,'authority.json'):undefined;
 const beforePublish=()=>{if(failOnce){failOnce=false;throw Error('fixture publication fault');}};
@@ -257,17 +266,15 @@ const principalKey=p=>JSON.stringify({principalId:p.principalId,type:p.type,orga
 const ops=['customerSourceOriginalIntake','customerSourceOriginalReadback','customerSourceReviewedSowingActivation'];
 const tokenOperationPolicies=new Map([[principalKey(admin),ops],[principalKey(foreign),ops]]);
 let bound=null, intakeActive=true;
-const exactAcceptance=process.argv.includes('--exact-acceptance');
-assert.ok(!exactAcceptance || !durable,'exact acceptance isolated HTTP mode uses the existing in-memory transaction');
-let acceptanceActive=true;
-const acceptanceUntil='2026-08-15T17:51:00.000Z';
+const originalNativeApproval=nativeAcceptance?{mode:'TEST_ONLY',syntheticOnly:true,organizationId:admin.organizationId,tenantId:admin.tenantId,principalId:admin.principalId,
+ acceptanceId:'fixture-isolated-acceptance',slotId:'verified-slot',jurisdiction:'NL',issuer:owner,sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,rightsGrantRef:scopeGrant.ref}:undefined;
 const originalAcceptanceScope=exactAcceptance?{mode:'TEST_ONLY',organizationId:admin.organizationId,tenantId:admin.tenantId,principalId:admin.principalId,acceptanceId:'fixture-isolated-acceptance',readCurrentApproval:()=>({mode:'TEST_ONLY',organizationId:admin.organizationId,tenantId:admin.tenantId,principalId:admin.principalId,acceptanceId:'fixture-isolated-acceptance',slotId:'verified-slot',version:acceptanceActive?'1':'2',status:acceptanceActive?'ACTIVE':'REVOKED',validFrom:t0,validUntil:acceptanceUntil,syntheticOnly:true,operations:['INTAKE_ORIGINAL','READBACK_ORIGINAL']})}:undefined;
 const resolveOriginalAdmission=({actor,slotId,operation})=>slotId==='verified-slot'&&actor.tenantId===admin.tenantId&&actor.principalId===admin.principalId&&intakeActive
  ?{status:'ACTIVE',principalId:admin.principalId,organizationId:admin.organizationId,tenantId:admin.tenantId,slotId,operation,
   admissionId:'fixture-original-admission',sourceRef:source.ref,rightsPolicyRef:rightsPolicy.ref,rightsEvaluator:owner,
   artifactId:'artifact.http-structured-fixture',artifactVersion:'1',originalHash,mediaType:'text/plain',
-  purpose:'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL',jurisdiction:'NL',validFrom:t0,validUntil:exactAcceptance?acceptanceUntil:t1}:null;
-const config={tokenBindings,tokenOperationPolicies,resolveOriginalAdmission,originalAcceptanceScope,resolveFieldSelection:()=>bound,withTransaction:request=>state.withTransaction(request),clock:()=>now};
+  purpose:'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL',jurisdiction:'NL',validFrom:t0,validUntil:(exactAcceptance||nativeAcceptance)?acceptanceUntil:t1}:null;
+const config={tokenBindings,tokenOperationPolicies,resolveOriginalAdmission,originalAcceptanceScope,originalNativeApproval,resolveFieldSelection:()=>bound,withTransaction:request=>state.withTransaction(request),clock:()=>now};
 const call=(server,path,value,token='admin-token')=>new Promise((resolve,reject)=>{
  const bytes=Buffer.from(JSON.stringify(value));
  const req=httpRequest({hostname:'127.0.0.1',port:server.address().port,path,method:'POST',headers:{
@@ -358,6 +365,15 @@ try{
   assert.deepEqual(state.counts(),prior);
   acceptanceActive=true;
   await result(server,readback,receiptRequest,200);
+ }
+ if(nativeAcceptance){
+  state.withTransaction({write:true,run:({ledger})=>publishRightsRevocation({ledger,logicalId:'rights.isolated.revocation.fixture',version:'1',
+   rightsGrantRef:scopeGrant.ref,effectiveAt:at,recordedAt:at,reasonCodes:['TEST_COMPLETE'],revokerPrincipal:owner,
+   audit:{...rightsAudit('http-isolated-rights-revoke'),occurredAt:at}})});
+  const before=state.counts();
+  await result(server,original,upload,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
+  await result(server,readback,receiptRequest,403,'CUSTOMER_SOURCE_SELECTION_DENIED');
+  assert.deepEqual(state.counts(),before);
  }
  let q;
  state.withTransaction({write:true,run:({ledger,artifactStore})=>{
