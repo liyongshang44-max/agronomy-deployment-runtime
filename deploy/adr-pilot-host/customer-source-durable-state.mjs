@@ -90,34 +90,45 @@ function encode(ledger, objects) {
   return out;
 }
 
-function publish(path, bytes, create, hooks) {
+function preparePublication(path, bytes) {
   const dir = dirname(path);
   const stage = join(dir,'.customer-source-' + randomUUID() + '.tmp');
   let fd, staged = false;
+  const cleanup=()=>{if(staged)try{unlinkSync(stage);}catch{}};
   try {
-    fd = openSync(stage, 'wx', 0o600);
-    staged = true;
-    writeFileSync(fd, bytes);
+    fd=openSync(stage,'wx',0o600);
+    staged=true;
+    writeFileSync(fd,bytes);
     fsyncSync(fd);
     closeSync(fd);
-    fd = undefined;
-    hooks.beforePublish();
-    if (create) {
-      // A retry or another bootstrap may never replace an existing checkpoint.
-      linkSync(stage, path);
-      hooks.committed();
-      unlinkSync(stage);
-    } else {
-      renameSync(stage,path);
-      hooks.committed();
-    }
-    staged = false;
-    const directory = openSync(dir,constants.O_RDONLY | constants.O_DIRECTORY);
-    try { fsyncSync(directory); } finally { closeSync(directory); }
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-    if (staged) try { unlinkSync(stage); } catch {}
+    fd=undefined;
+  } catch(error){
+    if(fd!==undefined)try{closeSync(fd);}catch{}
+    cleanup();throw error;
   }
+  return {
+    cleanup,
+    commit(create,committed){
+      if(create){
+        // A retry may never replace an existing checkpoint.
+        linkSync(stage,path);
+        committed();
+        unlinkSync(stage);
+      } else {
+        renameSync(stage,path);
+        committed();
+      }
+      staged=false;
+      const directory=openSync(dir,constants.O_RDONLY|constants.O_DIRECTORY);
+      try{fsyncSync(directory);}finally{closeSync(directory);}
+    }
+  };
+}
+
+function publish(path, bytes, create, hooks) {
+  const publication=preparePublication(path,bytes);
+  try{hooks.beforePublish();publication.commit(create,hooks.committed);}
+  finally{publication.cleanup();}
 }
 
 export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,beforePublish=()=>{}}={}) {
@@ -142,46 +153,69 @@ export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,befo
     if (uncertain) throw fail(new Error('CUSTOMER_SOURCE_DURABLE_OUTCOME_UNCONFIRMED'));
     open=true;
   };
+  const stage = (write,run) => {
+    let live=true;
+    try {
+      let state;
+      try { state=readCurrent(path); } catch(cause) { uncertain=true; throw fail(cause); }
+      const {ledger,objects}=state;
+      const artifactStore=Object.freeze({
+        putForScope(scope, bytes) {
+          if (!live || !write) throw Error('ISOLATED_READ_ONLY');
+          const value=Buffer.from(bytes);
+          if (!value.length || value.length > objectLimit) throw Error('INVALID_SCOPED_EXACT_BYTES_SIZE');
+          const contentHash=sourceContentHash(value), key=keyFor(scope,contentHash);
+          if (!objects.has(key)) objects.set(key,value);
+          return {storeKind,retentionId:key,contentHash,byteLength:value.length};
+        },
+        getForScope(scope,digest) {
+          if (!live) throw Error('CUSTOMER_SOURCE_DURABLE_TRANSACTION_UNAVAILABLE');
+          const value=objects.get(keyFor(scope,digest));
+          if (!value) throw Error('SCOPED_EXACT_BYTES_UNAVAILABLE');
+          return Buffer.from(value);
+        }
+      });
+      const result=run({ledger,artifactStore});
+      if (result && typeof result.then === 'function') throw TypeError('CUSTOMER_SOURCE_TRANSACTION_MUST_BE_SYNC');
+      return {result,bytes:write?encode(ledger,objects):undefined};
+    } finally {live=false;}
+  };
+  const commit = bytes => {
+    let committed=false;
+    try {
+      publish(path,bytes,false,{beforePublish,committed:()=>{committed=true;}});
+    } catch(cause) {
+      // Pre-rename aborts preserve prior state; a post-rename failure needs reopen.
+      uncertain=committed;
+      throw fail(cause);
+    }
+  };
   return Object.freeze({
     withTransaction({write,run}) {
       if (typeof write !== 'boolean' || typeof run !== 'function') throw TypeError('INVALID_CUSTOMER_SOURCE_TRANSACTION');
       enter();
-      let live=true;
       try {
-        let state;
-        try { state=readCurrent(path); } catch(cause) { uncertain=true; throw fail(cause); }
-        const {ledger,objects}=state;
-        const artifactStore=Object.freeze({
-          putForScope(scope, bytes) {
-            if (!live || !write) throw Error('ISOLATED_READ_ONLY');
-            const value=Buffer.from(bytes);
-            if (!value.length || value.length > objectLimit) throw Error('INVALID_SCOPED_EXACT_BYTES_SIZE');
-            const contentHash=sourceContentHash(value), key=keyFor(scope,contentHash);
-            if (!objects.has(key)) objects.set(key,value);
-            return {storeKind,retentionId:key,contentHash,byteLength:value.length};
-          },
-          getForScope(scope,digest) {
-            if (!live) throw Error('CUSTOMER_SOURCE_DURABLE_TRANSACTION_UNAVAILABLE');
-            const value=objects.get(keyFor(scope,digest));
-            if (!value) throw Error('SCOPED_EXACT_BYTES_UNAVAILABLE');
-            return Buffer.from(value);
-          }
-        });
-        const result=run({ledger,artifactStore});
-        if (result && typeof result.then === 'function') throw TypeError('CUSTOMER_SOURCE_TRANSACTION_MUST_BE_SYNC');
-        if (write) {
-          let committed=false;
-          try {
-            publish(path,encode(ledger,objects),false,{beforePublish,committed:()=>{committed=true;}});
-          } catch(cause) {
-            // The old canonical state is still valid for a pre-rename abort.
-            // A late failure may not accept requests before controlled reopen.
-            uncertain=committed;
-            throw fail(cause);
-          }
-        }
+        const {result,bytes}=stage(write,run);
+        if(write)commit(bytes);
         return result;
-      } finally {live=false;open=false;}
+      } finally {open=false;}
+    },
+    async withGuardedWrite({run,assertBeforeCommit}={}) {
+      if(typeof run!=='function'||typeof assertBeforeCommit!=='function')throw TypeError('INVALID_CUSTOMER_SOURCE_TRANSACTION');
+      enter();
+      try {
+        // Bound synchronous mutation to a closed stage and immutable-by-confinement
+        // checkpoint bytes. Hold the same open lock across the trusted async check.
+        const {result,bytes}=stage(true,run);
+        let publication,committed=false;
+        try {
+          try{publication=preparePublication(path,bytes);beforePublish();}catch(cause){throw fail(cause);}
+          if(await assertBeforeCommit()!==true)throw Error('CUSTOMER_SOURCE_COMMIT_AUTHORIZATION_DENIED');
+          try{publication.commit(false,()=>{committed=true;});}
+          catch(cause){uncertain=committed;throw fail(cause);}
+        } finally {publication?.cleanup();}
+        return result;
+      } finally {open=false;}
     },
     counts() {
       enter();
