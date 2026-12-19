@@ -1,6 +1,8 @@
 // Isolated loopback test entry point. Never imported by the pilot server.
 // Uses the pilot's trusted token binding shape, without SYNTHETIC_SMOKE bypass.
 import { createServer } from 'node:http';
+import {sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
+import {createNativeOriginalAcceptanceApprovalV1} from './customer-original-native-approval-v1.mjs';
 import { createIsolatedCustomerOriginalAdmissionV1 } from './customer-original-acceptance-scope-v1.mjs';
 import { createCustomerPrivateOriginalIntakeV1 } from './customer-private-original-intake-v1.mjs';
 import { createReviewedSowingFieldProjectionV1 } from './reviewed-sowing-field-projection-v1.mjs';
@@ -57,11 +59,13 @@ function errorResponse(e){
 }
 
 export async function listenIsolatedCustomerSourceHostV1({
- enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,originalAcceptanceScope,clock=Date.now
+ enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,originalAcceptanceScope,originalNativeApproval,clock=Date.now
 }={}){
  if(enabled===true&&(!(tokenBindings instanceof Map)||!(tokenOperationPolicies instanceof Map)
   ||typeof withTransaction!=='function'||typeof resolveOriginalAdmission!=='function'||typeof resolveFieldSelection!=='function'
   ||typeof clock!=='function'))fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+ if(enabled===true&&originalNativeApproval!==undefined&&originalAcceptanceScope!==undefined)fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+ const nativeBinding=originalNativeApproval===undefined?undefined:structuredClone(originalNativeApproval);
  const scopedAdmission = enabled===true && originalAcceptanceScope!==undefined
    ? createIsolatedCustomerOriginalAdmissionV1({...originalAcceptanceScope,resolveNativeAdmission:resolveOriginalAdmission})
    : resolveOriginalAdmission;
@@ -85,7 +89,14 @@ export async function listenIsolatedCustomerSourceHostV1({
     const common={ledger,artifactStore,clock,authenticateCustomer:s=>s===session?principal:null};
     if(isIntake||isRead){
      const intake=createCustomerPrivateOriginalIntakeV1({...common,resolveOriginalAdmission:details=>{
-      const grant=scopedAdmission(details);
+      const resolve = nativeBinding===undefined?scopedAdmission:createIsolatedCustomerOriginalAdmissionV1({
+       ...nativeBinding,readCurrentApproval:createNativeOriginalAcceptanceApprovalV1({ledger,binding:nativeBinding}),
+       resolveNativeAdmission:query=>{
+        const approved=resolveOriginalAdmission(query);
+        return approved&&sameAuthorityRef(approved.sourceRef,nativeBinding.sourceRef)?approved:null;
+       }
+      });
+      const grant=resolve(details);
       return grant?.mediaType==='text/plain'?grant:null;
      }});
      return isIntake?intake.intakeOriginal(session,checked):intake.readbackOriginal(session,checked);
