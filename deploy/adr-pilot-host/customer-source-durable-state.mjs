@@ -17,6 +17,8 @@ const storeKind = 'ISOLATED_SCOPED_EXACT_BYTES';
 const hashPattern = /^sha256:[0-9a-f]{64}$/;
 const label = v => typeof v === 'string' && v.length > 0 && v.length <= 256 && v.trim() === v;
 const objectLimit = 128 * 1024;
+const privatePdfLimit = 2 * 1024 * 1024;
+const looksLikePdf = bytes => bytes.subarray(0,5).equals(Buffer.from("%PDF-"));
 const stateLimit = 32 * 1024 * 1024;
 const active = new Set();
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o)
@@ -35,13 +37,13 @@ function decodeObjects(list) {
   const out = new Map();
   for (const item of list) {
     if (!exact(item, ['key','bytes']) || typeof item.key !== 'string'
-      || typeof item.bytes !== 'string' || item.bytes.length > 4 * Math.ceil(objectLimit / 3))
+      || typeof item.bytes !== 'string' || item.bytes.length > 4 * Math.ceil(privatePdfLimit / 3))
       throw Error('INVALID_SCOPED_EXACT_BYTES_ENTRY');
     const scope = JSON.parse(item.key);
     const bytes = Buffer.from(item.bytes, 'base64');
     if (!Array.isArray(scope) || scope.length !== 3 || out.has(item.key)
       || keyFor({organizationId:scope[0],tenantId:scope[1]}, scope[2]) !== item.key
-      || !bytes.length || bytes.length > objectLimit || bytes.toString('base64') !== item.bytes
+      || !bytes.length || bytes.length > privatePdfLimit || bytes.toString('base64') !== item.bytes
       || sourceContentHash(bytes) !== scope[2]) throw Error('CORRUPT_SCOPED_EXACT_BYTES_ENTRY');
     out.set(item.key, bytes);
   }
@@ -58,6 +60,12 @@ function verifyBindings(ledger, objects) {
     const key = keyFor(source?.semanticPayload?.ownership, p.contentHash);
     if (p.retention?.storeKind !== storeKind || p.retention?.retentionId !== key
       || objects.get(key)?.byteLength !== p.byteLength) throw Error('SCOPED_EXACT_ARTIFACT_BINDING_MISMATCH');
+    const bytes=objects.get(key);
+    if(bytes.length>objectLimit&&(
+      p.mediaType!=='application/pdf'||!looksLikePdf(bytes)||p.acquisition?.method!=='CUSTOMER_PRIVATE_UPLOAD'||
+      !ledger.auditFor(ref).some(a=>a.details?.usage==='ORIGINAL_INTAKE_ONLY'&&
+        a.eventId?.startsWith('private-original:')&&a.inputRefs?.some(r=>r.kind==='RightsGrant')&&a.inputRefs?.some(r=>r.kind==='RightsPolicy'))
+    ))throw Error('PRIVATE_PDF_ARTIFACT_BINDING_REQUIRED');
     referenced.add(key);
   }
   if (referenced.size !== objects.size) throw Error('UNREFERENCED_SCOPED_EXACT_BYTES');
@@ -151,15 +159,20 @@ export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,befo
         let state;
         try { state=readCurrent(path); } catch(cause) { uncertain=true; throw fail(cause); }
         const {ledger,objects}=state;
-        const artifactStore=Object.freeze({
-          putForScope(scope, bytes) {
+        const putScoped=(scope,bytes,pdf)=>{
             if (!live || !write) throw Error('ISOLATED_READ_ONLY');
             const value=Buffer.from(bytes);
-            if (!value.length || value.length > objectLimit) throw Error('INVALID_SCOPED_EXACT_BYTES_SIZE');
+            if (!value.length || value.length > (pdf?privatePdfLimit:objectLimit)) throw Error('INVALID_SCOPED_EXACT_BYTES_SIZE');
+            if(pdf&&!looksLikePdf(value))throw Error('INVALID_PRIVATE_PDF_BYTES');
             const contentHash=sourceContentHash(value), key=keyFor(scope,contentHash);
             if (!objects.has(key)) objects.set(key,value);
             return {storeKind,retentionId:key,contentHash,byteLength:value.length};
-          },
+        };
+        const artifactStore=Object.freeze({
+          putForScope(scope,bytes){return putScoped(scope,bytes,false);},
+          // Only the authorized native private-original intake selects this port.
+          // Commit and reopen independently require a matching PDF authority and intake audit.
+          putPrivatePdfForScope(scope,bytes){return putScoped(scope,bytes,true);},
           getForScope(scope,digest) {
             if (!live) throw Error('CUSTOMER_SOURCE_DURABLE_TRANSACTION_UNAVAILABLE');
             const value=objects.get(keyFor(scope,digest));

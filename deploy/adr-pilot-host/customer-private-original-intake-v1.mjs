@@ -4,6 +4,7 @@
 // This adapter is synchronous: it uses the existing content-addressed store + ledger,
 // not a cross-store transaction. A durable host must supply trusted scoped ports and
 // handle interrupted/orphan object writes before exposing this operation.
+import { isDeepStrictEqual } from 'node:util';
 import { SourceRegistry, sourceContentHash } from '../../packages/source-registry/src/index.mjs';
 import { sameAuthorityRef } from '../../packages/contracts/src/authority.mjs';
 import { evaluateRightsReadOnly } from '../../packages/rights-authority/src/index.mjs';
@@ -11,6 +12,7 @@ import { semanticHash } from '../../packages/canonicalization/src/index.mjs';
 
 const PURPOSE = 'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL';
 const LIMIT = 4 * 1024 * 1024;
+const PDF_LIMIT = 2 * 1024 * 1024;
 const METHODS = new Set(['INTAKE_ORIGINAL', 'READBACK_ORIGINAL']);
 const MEDIA = new Set(['application/pdf', 'text/plain']);
 const exactKeys = (x, keys) => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -60,7 +62,7 @@ export function createCustomerPrivateOriginalIntakeV1({
       evaluatorPrincipal: grant.rightsEvaluator, operation, purpose: PURPOSE,
       jurisdiction: grant.jurisdiction, evaluatedAt: now, enforceableObligations: []
     }));
-    return {actor,grant,source,rights,now};
+    return {actor,grant:grant.mediaType==='application/pdf'?structuredClone(grant):grant,source,rights,now};
   }
 
   function currentArtifact(grant, source) {
@@ -74,6 +76,12 @@ export function createCustomerPrivateOriginalIntakeV1({
       fail('PRIVATE_ORIGINAL_VERSION_CONFLICT');
     }
     return record;
+  }
+
+  function confirmPdfAdmission(session,grant,operation) {
+    if(grant.mediaType!=='application/pdf')return;
+    const current=authorize(session,grant.slotId,operation);
+    if(!isDeepStrictEqual(current.grant,grant))fail('PRIVATE_ORIGINAL_ADMISSION_DENIED');
   }
 
   function receipt(record) {
@@ -92,17 +100,27 @@ export function createCustomerPrivateOriginalIntakeV1({
         || request.bytes.byteLength > LIMIT) fail('PRIVATE_ORIGINAL_REQUEST_INVALID');
       const bytes = Buffer.from(request.bytes);
       const {actor,grant,source,rights,now} = authorize(session, request.slotId, 'INTAKE_ORIGINAL');
+      if(grant.mediaType==='application/pdf'&&bytes.length>PDF_LIMIT)fail('PRIVATE_ORIGINAL_REQUEST_INVALID');
       if (sourceContentHash(bytes) !== grant.originalHash) fail('PRIVATE_ORIGINAL_EXACT_BYTES_MISMATCH');
       if (grant.mediaType === 'application/pdf' && !bytes.subarray(0,5).equals(Buffer.from('%PDF-'))) {
         fail('PRIVATE_ORIGINAL_MEDIA_MISMATCH');
       }
       const old = currentArtifact(grant, source);
-      if (old) return receipt(old);
+      if (old) {
+        const value=receipt(old);
+        confirmPdfAdmission(session,grant,'INTAKE_ORIGINAL');
+        return value;
+      }
       const auditId = semanticHash('PrivateOriginalIntake', {source:source.ref,slot:grant.slotId,admission:grant.admissionId});
       const inputRefs = [...new Map([
         grant.rightsPolicyRef, ...rights.flatMap(r=>r.grantRefs)
       ].map(ref=>[JSON.stringify(ref),ref])).values()];
-      const record = registry.materializeArtifact({
+      const selectedRegistry=grant.mediaType==='application/pdf'&&typeof artifactStore.putPrivatePdfForScope==='function'
+        ?new SourceRegistry({ledger,artifactStore:{
+          putForScope:(scope,bytes)=>artifactStore.putPrivatePdfForScope(scope,bytes),
+          getForScope:(scope,digest)=>artifactStore.getForScope(scope,digest)
+        }}):registry;
+      const record = selectedRegistry.materializeArtifact({
         logicalId: grant.artifactId, version: grant.artifactVersion, sourceRef: source.ref,
         bytes, mediaType: grant.mediaType, materializationIdentity: grant.slotId,
         acquisition: {method:'CUSTOMER_PRIVATE_UPLOAD', acquiredAt:now},
@@ -110,14 +128,18 @@ export function createCustomerPrivateOriginalIntakeV1({
           actor:{type:'USER', id:actor.principalId}, inputRefs,
           details:{admissionId:grant.admissionId, usage:'ORIGINAL_INTAKE_ONLY'}}
       });
-      return receipt(record);
+      const value=receipt(record);
+      confirmPdfAdmission(session,grant,'INTAKE_ORIGINAL');
+      return value;
     },
     readbackOriginal(session, request) {
       if (!exactKeys(request,['slotId'])) fail('PRIVATE_ORIGINAL_REQUEST_INVALID');
       const {grant,source} = authorize(session, request.slotId, 'READBACK_ORIGINAL');
       const record = currentArtifact(grant,source);
       if (!record) fail('PRIVATE_ORIGINAL_NOT_RETAINED');
-      return receipt(record);
+      const value=receipt(record);
+      confirmPdfAdmission(session,grant,'READBACK_ORIGINAL');
+      return value;
     }
   });
 }
