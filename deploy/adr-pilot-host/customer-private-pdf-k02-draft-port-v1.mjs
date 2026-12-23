@@ -71,11 +71,12 @@ function propose(page,text,context){
  return {claims,pageTextHash};
 }
 
-export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,pdfSlots,resolveOriginalAdmission,
+export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,pdfSlots,resolveOriginalAdmission,dynamicReadback,
  sourceCountryHint=null,targetCountry=null,clock=Date.now}={}){
  if(testOnly!==true||typeof state?.withTransaction!=='function'||!label(fieldId)||!Array.isArray(pdfSlots)||
-   pdfSlots.length<1||pdfSlots.length>16||!pdfSlots.every(label)||new Set(pdfSlots).size!==pdfSlots.length||
-   typeof resolveOriginalAdmission!=='function'||typeof clock!=='function'||![sourceCountryHint,targetCountry].every(country))
+   pdfSlots.length>16||!pdfSlots.every(label)||new Set(pdfSlots).size!==pdfSlots.length||
+   (dynamicReadback!==undefined&&(dynamicReadback?.mode!=='TEST_ONLY'||typeof dynamicReadback.resolveOriginalAdmission!=='function'))||
+   (!pdfSlots.length&&!dynamicReadback)||(pdfSlots.length>0&&typeof resolveOriginalAdmission!=='function')||typeof clock!=='function'||![sourceCountryHint,targetCountry].every(country))
   throw fail('PRIVATE_PDF_DRAFT_CONFIGURATION_INVALID');
  const slots=new Set(pdfSlots);
  return Object.freeze({mode:'TEST_ONLY',async draftClaims(input){
@@ -83,14 +84,15 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
     !label(input.slotId)||!Number.isSafeInteger(input.page)||input.page<1||input.page>80||typeof input.assertCurrent!=='function')
    throw fail('PRIVATE_PDF_DRAFT_REQUEST_INVALID');
   const {slotId,page,assertCurrent}=input,actor=structuredClone(input.actor);
-  if(!slots.has(slotId)||actor?.type!=='USER'||![actor.principalId,actor.organizationId,actor.tenantId].every(label))
+  if((!slots.has(slotId)&&!(dynamicReadback&&/^private-pdf-[a-f0-9]{64}$/.test(slotId)))||actor?.type!=='USER'||![actor.principalId,actor.organizationId,actor.tenantId].every(label))
    throw fail('PRIVATE_PDF_DRAFT_ADMISSION_DENIED');
   function authorized({ledger,artifactStore}){
    const session={};let accepted;
    const native=createCustomerPrivateOriginalIntakeV1({ledger,artifactStore,clock,
     authenticateCustomer:key=>key===session?actor:null,
     resolveOriginalAdmission:details=>{
-     const grant=resolveOriginalAdmission({...details,fieldId});
+     const grant=slots.has(slotId)?resolveOriginalAdmission({...details,fieldId}):
+      dynamicReadback.resolveOriginalAdmission({...details,fieldId,ledger,artifactStore});
      if(grant?.fieldId!==fieldId||grant?.mediaType!=='application/pdf')return null;
      accepted=structuredClone(grant);return grant;
     }});

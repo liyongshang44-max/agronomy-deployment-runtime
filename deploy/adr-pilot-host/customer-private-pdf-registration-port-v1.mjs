@@ -14,6 +14,10 @@ const denied=()=>Object.assign(Error('PRIVATE_PDF_REGISTRATION_DENIED'),{code:'P
 const malformed=()=>Object.assign(Error('PRIVATE_PDF_REGISTRATION_REQUEST_INVALID'),{code:'PRIVATE_PDF_REGISTRATION_REQUEST_INVALID'});
 const isTime=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(Date.parse(x)).toISOString()===x;
 const digest=x=>sourceContentHash(Buffer.from(JSON.stringify(x),'utf8')).slice(7);
+export const deriveRegisteredPdfIdentityV1=({organizationId,tenantId,fieldId,sourceRef,originalHash})=>{
+ const identity=digest([organizationId,tenantId,fieldId,sourceRef.kind,sourceRef.logicalId,sourceRef.version,sourceRef.semanticHash,originalHash]);
+ return {slotId:'private-pdf-'+identity,artifactId:'private-pdf-artifact-'+identity};
+};
 
 export function createCustomerPrivatePdfRegistrationPortV1({testOnly,state,fieldId,resolveRegistration,verifySourceOriginal,isSourceProofCurrent,clock=Date.now}={}){
  if(testOnly!==true||typeof state?.withTransaction!=='function'||!label(fieldId)||
@@ -81,9 +85,7 @@ export function createCustomerPrivatePdfRegistrationPortV1({testOnly,state,field
       isSourceProofCurrent({...structuredClone(binding),proof:structuredClone(proof),at:new Date(now).toISOString()})!==true)throw denied();
   }
   requireCurrentProof();
-  const identity=digest([actor.organizationId,actor.tenantId,fieldId,before.sourceRef.kind,before.sourceRef.logicalId,
-   before.sourceRef.version,before.sourceRef.semanticHash,originalHash]);
-  const slotId='private-pdf-'+identity,artifactId='private-pdf-artifact-'+identity;
+  const {slotId,artifactId}=deriveRegisteredPdfIdentityV1({...actor,fieldId,sourceRef:before.sourceRef,originalHash});
   await assertCurrent();
   const receipt=state.withTransaction({write:true,run:runtime=>{
    if(typeof runtime.artifactStore?.putPrivatePdfForScope!=='function')throw denied();
