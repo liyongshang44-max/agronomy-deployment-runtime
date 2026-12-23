@@ -105,8 +105,16 @@ export function createCustomerPrivateOriginalIntakeV1({
       if (grant.mediaType === 'application/pdf' && !bytes.subarray(0,5).equals(Buffer.from('%PDF-'))) {
         fail('PRIVATE_ORIGINAL_MEDIA_MISMATCH');
       }
+      const provenance=grant.registrationOriginProof;
+      if(provenance!==undefined&&(grant.mediaType!=='application/pdf'||
+        !exactKeys(provenance,['mode','authorityId','evidenceId'])||
+        !['TRUSTED_SOURCE_PROVENANCE','AUTHORIZED_CUSTOMER_OWNER'].includes(provenance.mode)||
+        !label(provenance.authorityId)||provenance.authorityId===actor.principalId||!label(provenance.evidenceId)))
+       fail('PRIVATE_ORIGINAL_ADMISSION_DENIED');
       const old = currentArtifact(grant, source);
       if (old) {
+        if(provenance&&!ledger.auditFor(old.ref).some(a=>a.details?.registrationOriginProof?.mode===provenance.mode))
+         fail('PRIVATE_ORIGINAL_VERSION_CONFLICT');
         const value=receipt(old);
         confirmPdfAdmission(session,grant,'INTAKE_ORIGINAL');
         return value;
@@ -126,7 +134,7 @@ export function createCustomerPrivateOriginalIntakeV1({
         acquisition: {method:'CUSTOMER_PRIVATE_UPLOAD', acquiredAt:now},
         audit: {eventId:'private-original:'+auditId, occurredAt:now,
           actor:{type:'USER', id:actor.principalId}, inputRefs,
-          details:{admissionId:grant.admissionId, usage:'ORIGINAL_INTAKE_ONLY'}}
+          details:{admissionId:grant.admissionId, usage:'ORIGINAL_INTAKE_ONLY',...(provenance?{registrationOriginProof:provenance}:{})}}
       });
       const value=receipt(record);
       confirmPdfAdmission(session,grant,'INTAKE_ORIGINAL');
