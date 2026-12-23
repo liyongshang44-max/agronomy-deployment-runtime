@@ -1,6 +1,7 @@
 // Isolated loopback test entry point. Never imported by the pilot server.
 // Uses the pilot's trusted token binding shape, without SYNTHETIC_SMOKE bypass.
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
 import { createCustomerPrivateOriginalIntakeV1 } from './customer-private-original-intake-v1.mjs';
 import { createReviewedSowingFieldProjectionV1 } from './reviewed-sowing-field-projection-v1.mjs';
 
@@ -10,6 +11,13 @@ const routes=new Map([
  ['/test-only/customer-sources/reviewed-sowing/activate','customerSourceReviewedSowingActivation']
 ]);
 const operations=new Set(routes.values());
+const reviewerWorkbenchPath='/test-only/customer-sources/private-pdf/reviewer/workbench';
+const reviewerRoutes=new Map([
+ ['/test-only/customer-sources/private-pdf/reviewer/originals','listOriginals'],
+ ['/test-only/customer-sources/private-pdf/reviewer/compilations','listCompilations'],
+ ['/test-only/customer-sources/private-pdf/reviewer/candidates','listCandidates'],
+ ['/test-only/customer-sources/private-pdf/reviewer/decision','reviewCandidate']
+]);
 const inputLimit=256*1024;
 const originalLimit=128*1024;
 const exact=(r,ks)=>r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===ks.length&&ks.every(k=>Object.hasOwn(r,k));
@@ -23,11 +31,11 @@ function authorize(req, op, tokenBindings, tokenOperationPolicies){
  if(!Array.isArray(allowed)||!allowed.includes(op))fail(404,'CUSTOMER_SOURCE_NOT_ENABLED');
  return p;
 }
-async function readJson(req){
+async function readJson(req,limit=inputLimit){
  if(req.headers['content-type']!=='application/json')fail(415,'CUSTOMER_SOURCE_MEDIA_UNSUPPORTED');
  const chunks=[];let total=0;
- if(Number(req.headers['content-length'])>inputLimit){req.resume();fail(413,'CUSTOMER_SOURCE_INPUT_TOO_LARGE');}
- for await(const chunk of req.iterator({destroyOnReturn:false})){total+=chunk.length;if(total>inputLimit){req.resume();fail(413,'CUSTOMER_SOURCE_INPUT_TOO_LARGE');}chunks.push(chunk);}
+ if(Number(req.headers['content-length'])>limit){req.resume();fail(413,'CUSTOMER_SOURCE_INPUT_TOO_LARGE');}
+ for await(const chunk of req.iterator({destroyOnReturn:false})){total+=chunk.length;if(total>limit){req.resume();fail(413,'CUSTOMER_SOURCE_INPUT_TOO_LARGE');}chunks.push(chunk);}
  try{return JSON.parse(Buffer.concat(chunks,total).toString('utf8'));}catch{fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');}
 }
 function originalInput(body){
@@ -48,6 +56,8 @@ function errorResponse(e){
  if(e?.httpStatus)return [e.httpStatus,e.code];
  const code=String(e?.code??'');
  if(code.includes('REQUEST_INVALID'))return [400,'CUSTOMER_SOURCE_REQUEST_INVALID'];
+ if(code==='PRIVATE_PDF_REVIEW_ALREADY_RECORDED')return [409,'CUSTOMER_SOURCE_REVIEW_ALREADY_RECORDED'];
+ if(code.startsWith('PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT')||code==='PRIVATE_PDF_REVIEW_NEEDS_FULL_CONTEXT')return [422,'CUSTOMER_SOURCE_REVIEW_CONTEXT_REQUIRED'];
  if(code.includes('EXACT_BYTES_MISMATCH')||code.includes('VERSION_CONFLICT'))return [409,'CUSTOMER_SOURCE_VERSION_MISMATCH'];
  if(code.includes('NOT_RETAINED'))return [404,'CUSTOMER_SOURCE_NOT_RETAINED'];
  if(code.includes('PERSISTENCE')||code.includes('TRUSTED_PORTS_REQUIRED'))return [503,'CUSTOMER_SOURCE_PERSISTENCE_UNCONFIRMED'];
@@ -56,20 +66,54 @@ function errorResponse(e){
 }
 
 export async function listenIsolatedCustomerSourceHostV1({
- enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,clock=Date.now
+ enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,reviewerPort,reviewerWorkbench,clock=Date.now
 }={}){
  if(enabled===true&&(!(tokenBindings instanceof Map)||!(tokenOperationPolicies instanceof Map)
   ||typeof withTransaction!=='function'||typeof resolveOriginalAdmission!=='function'||typeof resolveFieldSelection!=='function'
-  ||typeof clock!=='function'))fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+  ||typeof clock!=='function'||reviewerPort!==undefined&&(reviewerPort?.mode!=='TEST_ONLY'||typeof reviewerPort.listOriginals!=='function'||typeof reviewerPort.listCompilations!=='function'||
+   typeof reviewerPort.listCandidates!=='function'||typeof reviewerPort.reviewCandidate!=='function')||reviewerWorkbench!==undefined&&(!reviewerPort||typeof reviewerWorkbench!=='function')))fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
  let writes=Promise.resolve();
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://127.0.0.1');
-   const op=routes.get(url.pathname);
-   if(enabled!==true||req.method!=='POST'||!operations.has(op))return respond(res,404,{code:'CUSTOMER_SOURCE_NOT_ENABLED'});
+   if(enabled===true&&req.method==='GET'&&url.pathname===reviewerWorkbenchPath&&reviewerWorkbench){
+    if(url.search)fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
+    const op='customerSourcePdfReviewer:workbench';
+    const actor=authorize(req,op,tokenBindings,tokenOperationPolicies),identity=principalIdentity(actor);
+    const assertCurrent=async()=>{if(principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies))!==identity)
+     fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');};
+    const request=()=>reviewerPort.listOriginals({actor,assertCurrent});
+    const promise=writes.then(request,request);
+    writes=promise.then(()=>undefined,()=>undefined);
+    if(!(await promise).length)fail(403,'CUSTOMER_SOURCE_SELECTION_DENIED');
+    const nonce=randomBytes(16).toString('hex'),html=reviewerWorkbench({nonce});
+    if(typeof html!=='string'||Buffer.byteLength(html)>128*1024)fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+    res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',
+     'referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+
+      "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"});
+    return res.end(html);
+   }
+   const reviewMethod=reviewerRoutes.get(url.pathname);
+   const op=reviewMethod?'customerSourcePdfReviewer:'+reviewMethod:routes.get(url.pathname);
+   if(enabled!==true||req.method!=='POST'||(reviewMethod?!reviewerPort:!operations.has(op)))return respond(res,404,{code:'CUSTOMER_SOURCE_NOT_ENABLED'});
    if(url.search)fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
    const sessionIdentity=principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies));
-   const body=await readJson(req);
+   const body=await readJson(req,reviewMethod?8192:inputLimit);
+   if(reviewMethod){
+    const keys=[...(reviewMethod==='listOriginals'?[]:['slotId']),...(['listOriginals','listCompilations'].includes(reviewMethod)?[]:['compilationRef']),
+     ...(reviewMethod==='reviewCandidate'?['claimCandidateRef','disposition','reasonCodes',...(Object.hasOwn(body??{},'contextAdjudication')?['contextAdjudication']:[])]:[])];
+    if(!exact(body,keys))fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
+    const principal=()=>{
+     const current=authorize(req,op,tokenBindings,tokenOperationPolicies);
+     if(principalIdentity(current)!==sessionIdentity)fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');
+     return current;
+    };
+    // Same serialized host and same supplied store; never nests a native transaction.
+    const request=()=>reviewerPort[reviewMethod]({...body,actor:principal(),assertCurrent:async()=>{principal();}});
+    const promise=writes.then(request,request);
+    writes=promise.then(()=>undefined,()=>undefined);
+    return respond(res,reviewMethod==='reviewCandidate'?201:200,await promise);
+   }
    const isIntake=op==='customerSourceOriginalIntake';
    const isRead=op==='customerSourceOriginalReadback';
    const checked=isIntake?originalInput(body):body;

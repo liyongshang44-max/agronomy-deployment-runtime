@@ -37,23 +37,28 @@ function titleContextForReview(families,metadata){
  return {adjudication,evidence};
 }
 
-export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,pdfSlots,resolveReviewSelection,clock=Date.now}={}){
+export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,pdfSlots,resolveReviewSelection,dynamicReadback,sourceSelections=[],clock=Date.now}={}){
  if(testOnly!==true||typeof state?.withTransaction!=='function'||!label(fieldId)||!Array.isArray(pdfSlots)||
-   pdfSlots.length<1||pdfSlots.length>16||!pdfSlots.every(label)||new Set(pdfSlots).size!==pdfSlots.length||
+   pdfSlots.length>16||!pdfSlots.every(label)||new Set(pdfSlots).size!==pdfSlots.length||
+   (!Array.isArray(sourceSelections)||sourceSelections.length>16||!sourceSelections.every(label)||new Set(sourceSelections).size!==sourceSelections.length||
+    sourceSelections.length>0&&typeof dynamicReadback?.listOriginals!=='function')||
+   (!pdfSlots.length&&!dynamicReadback)||(dynamicReadback!==undefined&&(dynamicReadback?.mode!=='TEST_ONLY'||typeof dynamicReadback.resolveOriginalAdmission!=='function'))||
    typeof resolveReviewSelection!=='function'||typeof clock!=='function')throw fail('PRIVATE_PDF_REVIEW_CONFIGURATION_INVALID');
- const slots=new Set(pdfSlots);
- async function run(input,submit){
-  const keys=['actor','slotId','assertCurrent',...(submit?['claimCandidateRef','disposition','reasonCodes',...(Object.hasOwn(input??{},'contextAdjudication')?['contextAdjudication']:[])]:[])];
+ const slots=new Set(pdfSlots),scanSources=[...sourceSelections];
+ async function run(input,submit,listVersions=false){
+  const dynamic=typeof input?.slotId==='string'&&!slots.has(input.slotId)&&!!dynamicReadback&&/^private-pdf-[a-f0-9]{64}$/.test(input.slotId);
+  const keys=['actor','slotId','assertCurrent',...(dynamic&&!listVersions?['compilationRef']:[]),...(submit?['claimCandidateRef','disposition','reasonCodes',...(Object.hasOwn(input??{},'contextAdjudication')?['contextAdjudication']:[])]:[])];
   if(!requestKeys(input,keys)||typeof input.assertCurrent!=='function'||!label(input.slotId))
    throw fail('PRIVATE_PDF_REVIEW_REQUEST_INVALID');
   const {slotId,assertCurrent}=input,actor=structuredClone(input.actor);
   const requested=submit?structuredClone({claimCandidateRef:input.claimCandidateRef,disposition:input.disposition,reasonCodes:input.reasonCodes,contextAdjudication:input.contextAdjudication}):null;
-  if(!slots.has(slotId)||actor?.type!=='USER'||![actor.principalId,actor.organizationId,actor.tenantId].every(label))
+  if((!slots.has(slotId)&&!dynamic)||(listVersions&&!dynamic)||actor?.type!=='USER'||![actor.principalId,actor.organizationId,actor.tenantId].every(label))
    throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
   if(submit&&(!Array.isArray(requested.reasonCodes)||requested.reasonCodes.length>8||!requested.reasonCodes.every(label)||
     !['ACCEPT_SOURCE_FAITHFUL','REJECT_SOURCE_FAITHFUL'].includes(requested.disposition)))throw fail('PRIVATE_PDF_REVIEW_REQUEST_INVALID');
+  const requestedCompilation=dynamic&&!listVersions?assertAuthorityRef(input.compilationRef):null;
   await assertCurrent();
-  const result=state.withTransaction({write:submit,run:({ledger})=>{
+  const result=state.withTransaction({write:submit,run:({ledger,artifactStore})=>{
    const authorize=(action)=>{
     const now=new Date(clock()).toISOString();
     const binding=resolveReviewSelection({actor:structuredClone(actor),fieldId,slotId,action,at:now});
@@ -61,17 +66,29 @@ export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,
        !sameScope(binding,actor)||!(Date.parse(binding.validUntil)>Date.parse(now))||
        !Array.isArray(binding.roleAssignmentRefs)||binding.roleAssignmentRefs.length<1||binding.roleAssignmentRefs.length>16)
      throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
-    const compilation=kinds(ledger,binding.compilationRef,'ScientificCompilationResult');
-    const p=compilation.semanticPayload;
-    const source=kinds(ledger,p.sourceRef,'Source');
-    const original=kinds(ledger,binding.originalRef,'SourceArtifact');
-    if(!sameScope(source.semanticPayload.ownership,actor)||!sameAuthorityRef(original.semanticPayload.sourceRef,source.ref)||
-       !sameAuthorityRef(p.sourceArtifactRef,original.ref)||p.sourceArtifactContentHash!==original.semanticPayload.contentHash||
-       original.semanticPayload.mediaType!=='application/pdf'||original.semanticPayload.materializationIdentity!==slotId||
-       p.outputAuthority!=='PROPOSAL_ONLY'||p.runMetadata?.reviewState!=='PENDING_INDEPENDENT_REVIEW'||
-       !Array.isArray(p.claimCandidateRefs)||p.claimCandidateRefs.length<1||p.claimCandidateRefs.length>2||
-       p.sourceContextCandidateRefs?.length!==p.claimCandidateRefs.length)
+    let originalRef=binding.originalRef;
+    if(dynamic){
+     const admission=dynamicReadback.resolveOriginalAdmission({actor,fieldId,slotId,operation:'READBACK_ORIGINAL',at:now,ledger,artifactStore});
+     if(!admission)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+     originalRef=ledger.listVersions('SourceArtifact',admission.artifactId).find(r=>r.version===admission.artifactVersion);
+     if(!originalRef||(binding.originalRef&&!sameAuthorityRef(binding.originalRef,originalRef)))throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+    }
+    const original=kinds(ledger,originalRef,'SourceArtifact');
+    const source=kinds(ledger,original.semanticPayload.sourceRef,'Source');
+    if(dynamic&&ledger.auditFor(original.ref).some(a=>a.details?.usage==='ORIGINAL_INTAKE_ONLY'&&a.actor?.id===actor.principalId))
      throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+    if(!sameScope(source.semanticPayload.ownership,actor)||original.semanticPayload.mediaType!=='application/pdf'||
+       original.semanticPayload.materializationIdentity!==slotId)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+    const eligibleCompilation=p=>sameAuthorityRef(p.sourceArtifactRef,original.ref)&&sameAuthorityRef(p.sourceRef,source.ref)&&
+     p.sourceArtifactContentHash===original.semanticPayload.contentHash&&p.outputAuthority==='PROPOSAL_ONLY'&&
+     p.runMetadata?.reviewState==='PENDING_INDEPENDENT_REVIEW'&&Array.isArray(p.claimCandidateRefs)&&
+     p.claimCandidateRefs.length>=1&&p.claimCandidateRefs.length<=2&&p.sourceContextCandidateRefs?.length===p.claimCandidateRefs.length;
+    let compilation;
+    if(!listVersions){
+     compilation=kinds(ledger,requestedCompilation??binding.compilationRef,'ScientificCompilationResult');
+     if((dynamic&&binding.compilationRef&&!sameAuthorityRef(binding.compilationRef,compilation.ref))||
+        !eligibleCompilation(compilation.semanticPayload))throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+    }
     const policy=kinds(ledger,binding.reviewPolicyRef,'KnowledgeGovernancePolicy');
     if(!sameScope(policy.semanticPayload.ownership,actor)||policy.semanticPayload.resourceId!==sourceReviewResourceId(source.ref))
      throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
@@ -85,12 +102,26 @@ export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,
     evaluateRightsReadOnly({ledger,rightsPolicyRef:binding.rightsPolicyRef,subjectRef:original.ref,actor,
      evaluatorPrincipal:binding.rightsEvaluator,operation:'DISPLAY_EXCERPT',purpose,jurisdiction:binding.jurisdiction,
      evaluatedAt:now,enforceableObligations:[]});
-    return {binding,compilation,p,decision,original,now};
+    return {binding,compilation,p:compilation?.semanticPayload,decision,original,now,eligibleCompilation};
    };
    const action=submit?'REVIEW_SOURCE_FAITHFUL':'LIST_SOURCE_FAITHFUL_CANDIDATES';
    const selected=authorize(action);
    const {compilation,p,decision,original,now}=selected;
    const currentDecisions=ledger.exportSnapshot().records.filter(x=>x.ref.kind==='SourceFaithfulReviewDecision');
+   if(listVersions){
+    const versions=[];
+    for(const row of ledger.exportSnapshot().records){
+     if(row.ref.kind!=='ScientificCompilationResult'||!selected.eligibleCompilation(row.semanticPayload)||
+        selected.binding.compilationRef&&!sameAuthorityRef(selected.binding.compilationRef,row.ref))continue;
+     const candidates=row.semanticPayload.claimCandidateRefs;
+     const reviewedCount=candidates.filter(ref=>currentDecisions.some(d=>sameAuthorityRef(d.semanticPayload.claimCandidateRef,ref))).length;
+     versions.push({compilationRef:row.ref,candidateCount:candidates.length,reviewedCount,pendingCount:candidates.length-reviewedCount});
+     if(versions.length>32)throw fail('PRIVATE_PDF_REVIEW_COMPILATION_LIST_LIMIT');
+    }
+    versions.sort((a,b)=>a.compilationRef.logicalId.localeCompare(b.compilationRef.logicalId)||a.compilationRef.version.localeCompare(b.compilationRef.version));
+    return {slotId,originalHash:original.semanticPayload.contentHash,
+     displayName:ledger.resolve(original.semanticPayload.sourceRef).semanticPayload.title,byteLength:original.semanticPayload.byteLength,versions,productionAuthority:false};
+   }
    const pairs=p.claimCandidateRefs.map((ref,i)=>{
     const claim=kinds(ledger,ref,'ClaimCandidate'),context=kinds(ledger,p.sourceContextCandidateRefs[i],'SourceContextCandidate');
     const locator=claim.semanticPayload.sourceLocator,c=locator?.coordinates;
@@ -136,5 +167,29 @@ export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,
   await assertCurrent();
   return Object.freeze(result);
  }
- return Object.freeze({mode:'TEST_ONLY',listCandidates:input=>run(input,false),reviewCandidate:input=>run(input,true)});
+ async function listOriginals(input){
+  if(!requestKeys(input,['actor','assertCurrent'])||typeof input.assertCurrent!=='function'||!scanSources.length||
+   input.actor?.type!=='USER'||![input.actor.principalId,input.actor.organizationId,input.actor.tenantId].every(label))
+   throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
+  const actor=structuredClone(input.actor),{assertCurrent}=input;
+  await assertCurrent();
+  const authorized=new Map();
+  for(const sourceSelection of scanSources){
+   let originals;
+   try{originals=await dynamicReadback.listOriginals({actor,sourceSelection,assertCurrent:async()=>{}});}
+   catch(e){if(e?.code==='PRIVATE_PDF_DYNAMIC_READ_DENIED')continue;throw e;}
+   for(const {slotId} of originals){
+    if(authorized.has(slotId))continue;
+    try{
+     const entry=await run({actor,slotId,assertCurrent:async()=>{}},false,true);
+     if(!entry.versions.length)continue;
+     authorized.set(slotId,entry);
+     if(authorized.size>64)throw fail('PRIVATE_PDF_REVIEW_ORIGINAL_LIST_LIMIT');
+    }catch(e){if(!['PRIVATE_PDF_REVIEW_SELECTION_DENIED','RIGHTS_DENIED'].includes(e?.code))throw e;}
+   }
+  }
+  await assertCurrent();
+  return Object.freeze([...authorized.values()].sort((a,b)=>a.slotId.localeCompare(b.slotId)));
+ }
+ return Object.freeze({mode:'TEST_ONLY',listOriginals,listCompilations:input=>run(input,false,true),listCandidates:input=>run(input,false),reviewCandidate:input=>run(input,true)});
 }
