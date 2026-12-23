@@ -33,7 +33,7 @@ export async function createReviewedPdfSowingProjectionFixtureV2(bytes,{real=fal
  assertionOverrides=null,uses=PDF_SOWING_FIELD_USES_V2,rightsPurpose=USE,scope:fieldScope=scope,seasonId='isolated-exact-season',actor:managerActor,fieldGrantRef='isolated-field-grant',
  fieldVersionRef='isolated-field-revision-1',seasonVersionRef='isolated-season-revision-1',boundarySha256='a'.repeat(64)}={}){
  const assertions=assertionOverrides??sourceAssertions(densityKind);
- if(!bytes)bytes=automatic?makeSowingPreviewPdf({titleLines:[...facts.map(f=>f[2]+': '+f[3]),...Object.values(assertions)],includeDefaultClaims:false}):!assertionOverrides&&densityKind==='SOWN_SEEDS_PER_HA'?original:makeSowingPreviewPdf({width:assertionOverrides?1200:612,titleLines:[...facts.map(f=>f[2]+': '+f[3]),...Object.values(assertions)]});
+ if(!bytes)bytes=automatic?makeSowingPreviewPdf({width:assertionOverrides?1200:612,titleLines:[...facts.map(f=>f[2]+': '+f[3]),...Object.values(assertions)],includeDefaultClaims:false}):!assertionOverrides&&densityKind==='SOWN_SEEDS_PER_HA'?original:makeSowingPreviewPdf({width:assertionOverrides?1200:612,titleLines:[...facts.map(f=>f[2]+': '+f[3]),...Object.values(assertions)]});
  const manager=managerActor??{principalId:'isolated-projection-manager',type:'USER',organizationId:'isolated-org',tenantId:fieldScope.tenant_id};
  const reviewer=createPrincipal({...manager,principalId:'isolated-k03-reviewer'});
  const fx=createDynamicPdfCustomerFixtureV1({original:bytes,real,actor:manager,reviewerActor:reviewer,fieldId:fieldScope.field_id,targetCountry:'NL'});
@@ -116,13 +116,18 @@ export async function createReviewedPdfSowingProjectionFixtureV2(bytes,{real=fal
  async function publishAutomaticTestChains(){
   if(!automatic||real)throw Error('AUTOMATIC_TEST_ONLY_AUTHORED_REQUIRED');
   fx.grantPdfExtraction();const assertCurrent=async()=>{},draft=await fx.draftPort.draftClaims({actor:manager,slotId:receipt.slotId,page:1,assertCurrent});
-  assert.equal(draft.claimCandidateRefs.length,2);fx.grantPdfReview();
+  assert.equal(draft.claimCandidateRefs.length,Object.keys(uses).length);
+  assert.equal(draft.productionAuthority,false);assert.equal(draft.scientificUse,'NOT_GRANTED_BY_DRAFT');
+  assert.equal(fx.state.counts().records.QualifiedKnowledge,undefined);fx.grantPdfReview();
   const request={actor:reviewer,slotId:receipt.slotId,compilationRef:draft.compilationRef,assertCurrent},list=await fx.reviewerPort.listCandidates(request),accepted={};
-  for(const item of list.candidates){const field=item.evidenceText===assertions.density?'density':item.evidenceText===assertions.depth_cm?'depth_cm':null;assert.ok(field);const contextAdjudication={};assert.equal(item.sourceContextEvidence.length,9);for(const x of item.sourceContextEvidence){(contextAdjudication[x.family]??=[]).push({semanticId:x.semanticId,valueType:x.valueType});}
+  for(const item of list.candidates){const field=Object.keys(uses).find(k=>item.evidenceText===assertions[k]);assert.ok(field);const contextAdjudication={};assert.equal(item.sourceContextEvidence.length,field==='phosphorus'?1:9);for(const x of item.sourceContextEvidence){(contextAdjudication[x.family]??=[]).push({semanticId:x.semanticId,valueType:x.valueType});}
+   if(field==='phosphorus'){assert.deepEqual(contextAdjudication,{JURISDICTION_ECONOMIC:[{semanticId:'document.label.market',valueType:'CATEGORY'}]});
+    await assert.rejects(fx.reviewerPort.reviewCandidate({...request,claimCandidateRef:item.claimCandidateRef,disposition:'ACCEPT_SOURCE_FAITHFUL',reasonCodes:[]}),{code:'PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT_ADJUDICATION_REQUIRED'});}
    const outcome=await fx.reviewerPort.reviewCandidate({...request,claimCandidateRef:item.claimCandidateRef,disposition:'ACCEPT_SOURCE_FAITHFUL',reasonCodes:[],contextAdjudication});assert.ok(outcome.claimRef);accepted[field]=outcome;
   }
+  assert.equal(fx.state.counts().records.QualifiedKnowledge,undefined);
   // Only the explicitly isolated independent approver grants each exact use.
-  return fx.state.withTransaction({write:true,run:({ledger})=>Object.fromEntries(Object.entries(PDF_SOWING_FIELD_USES_V2).map(([field,use])=>{
+  return fx.state.withTransaction({write:true,run:({ledger})=>Object.fromEntries(Object.entries(uses).map(([field,use])=>{
    const outcome=accepted[field],claim=ledger.resolve(outcome.claimRef);const sourceContext=ledger.exportSnapshot().records.find(r=>r.ref.kind==='SourceContext'&&r.semanticPayload.claimRef.semanticHash===claim.ref.semanticHash&&r.semanticPayload.sourceFaithfulReviewRef.semanticHash===outcome.reviewRef.semanticHash);assert.ok(sourceContext);
    const id='automatic-test-'+field,assignment=publishBuiltinRoleAssignment({ledger,logicalId:id+'-role',version:'1',principal:approver,role:'SCIENTIFIC_APPROVER',scope:nativeScope,audit:audit(id+'-role',iam)});
    const resourceId=qualificationResourceId(claim.ref,sourceContext.ref),policy=publishKnowledgeGovernancePolicy({ledger,logicalId:id+'-policy',version:'1',resourceId,ownership:nativeScope,visibilityPolicy:[{principalId:approver.principalId}],qualificationScope:[{use}],deploymentScope:[{organizationId:nativeScope.organizationId}],audit:audit(id+'-policy',iam)});
@@ -131,5 +136,5 @@ export async function createReviewedPdfSowingProjectionFixtureV2(bytes,{real=fal
    const knowledge=service.publishQualifiedKnowledge({qualifiedKnowledgeLogicalId:id+'-knowledge',qualifiedKnowledgeVersion:'1',qualificationDecisionRefs:[decision.ref],audit:audit(id+'-knowledge',approver)});return [field,{qualifiedKnowledgeRef:knowledge.ref}];
   }))});
  }
- return {fx,saved,manager,project,grantRights,publishTestChains,publishAutomaticTestChains,originalRef:receipt.originalRef};
+ return {fx,saved,manager,project,grantRights,publishTestChains,publishAutomaticTestChains,originalRef:receipt.originalRef,slotId:receipt.slotId};
 }

@@ -1,6 +1,7 @@
 // TEST_ONLY native composition. No route, external extractor, review decision,
 // qualification, or plan-adoption authority.
 import {explicitSowingContextRevision,explicitSowingSourceContext,explicitSowingParameterClaims} from './customer-private-pdf-explicit-sowing-context-v3.mjs';
+import {phosphorusLabelRevision,proposePhosphorusLabel} from './customer-private-pdf-phosphorus-label-v1.mjs';
 import {parseControlledPdfTitle} from './customer-private-pdf-title-context-v1.mjs';
 import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
@@ -114,8 +115,10 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
   const pageText=await verifiedPageText(original.bytes,page);
   const titlePage=page===1?pageText:await verifiedPageText(original.bytes,1);
   const explicit=explicitSowingSourceContext(titlePage);
-  const context=explicit??titleSourceContext(titlePage),version=explicit?'3':originalVersion,contextVersion=explicit?explicitSowingContextRevision:originalContextVersion;
-  const {claims,pageTextHash}=explicit?explicitSowingParameterClaims(page,pageText,context):propose(page,pageText.text,context);
+  const phosphorus=proposePhosphorusLabel(page,pageText);
+  const context=phosphorus?{...phosphorus.context,titlePageTextHash:digestText(titlePage.text)}:explicit??titleSourceContext(titlePage);
+  const version=phosphorus?'1':explicit?'3':originalVersion,contextVersion=phosphorus?phosphorusLabelRevision:explicit?explicitSowingContextRevision:originalContextVersion;
+  const {claims,pageTextHash}=phosphorus??(explicit?explicitSowingParameterClaims(page,pageText,context):propose(page,pageText.text,context));
   // The prior enum is retained for UI interoperability; evidence is the title, not the configuration hint.
   const status=context.region&&targetCountry&&context.region!==targetCountry?'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED':'PENDING_INDEPENDENT_REVIEW';
   const shape={originalHash:original.hash,page,targetDisposition:status,scientificUse:'NOT_GRANTED_BY_DRAFT',productionAuthority:false};

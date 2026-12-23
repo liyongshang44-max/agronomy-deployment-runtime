@@ -6,6 +6,7 @@ import {sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
 import {SourceRegistry,sourceContentHash} from '../../packages/source-registry/src/index.mjs';
 import {validateQualifiedKnowledgeAuthority} from '../../packages/knowledge-registry/src/qualified-authority.mjs';
 import {evaluateRightsReadOnly} from '../../packages/rights-authority/src/index.mjs';
+import {parsePhosphorusLabelLine} from './customer-private-pdf-phosphorus-label-v1.mjs';
 import {readReviewedPdfPagesV1,verifyReviewedPdfWholeLineV1} from './reviewed-pdf-sowing-field-projection-v2.mjs';
 
 export const REVIEWED_PDF_PHOSPHORUS_LABEL_USE_V1='CUSTOMER_INTERNAL_TEST_ONLY_P_FERTILIZER_LABEL';
@@ -21,14 +22,6 @@ const fail=code=>{throw Object.assign(Error(code),{code});};
 const assertProduct=p=>keys(p,['product_label','label_version','product_fact_id'])&&
  typeof p.product_label==='string'&&p.product_label===p.product_label.trim()&&p.product_label.length>=1&&p.product_label.length<=96&&
  token(p.label_version)&&token(p.product_fact_id);
-function readLabel(line){
- // This narrow admitted label form is an ingredient identity, not a dose or
- // field method statement. Other wording/combinations remain unsupported.
- const m=/^Mineral single phosphorus fertilizer label: ([^;]+); label version: ([A-Za-z0-9][A-Za-z0-9._:-]{0,127}); market: NL; N: 0%; P2O5: ([0-9]{1,3}(?:\.[0-9]{1,2})?)%; K2O: 0%$/.exec(line);
- if(!m||!(Number(m[3])>0&&Number(m[3])<=100))fail('PDF_P_LABEL_UNSUPPORTED_DECLARATION');
- return {product_label:m[1],label_version:m[2],n_mass_pct:0,p2o5_mass_pct:Number(m[3]),k2o_mass_pct:0};
-}
-
 export function createReviewedPdfPhosphorusLabelProjectionV1({testOnly,ledger,artifactStore,authenticateCustomer,resolveFieldSelection,dynamicReadback,clock=Date.now}={}){
  if(testOnly!==true||typeof authenticateCustomer!=='function'||typeof resolveFieldSelection!=='function'||typeof clock!=='function'||
    typeof artifactStore?.getForScope!=='function'||typeof artifactStore?.putForScope!=='function')fail('PDF_P_LABEL_TRUSTED_PORTS_REQUIRED');
@@ -79,7 +72,8 @@ export function createReviewedPdfPhosphorusLabelProjectionV1({testOnly,ledger,ar
   let line;
   try{line=verifyReviewedPdfWholeLineV1(c.sourceLocator,readReviewedPdfPagesV1(bytes));}catch{fail('PDF_P_LABEL_ORIGINAL_UNVERIFIED');}
   if(line!==c.assertion)fail('PDF_P_LABEL_ORIGINAL_UNVERIFIED');
-  const p=readLabel(line);
+  const p=parsePhosphorusLabelLine(line);
+  if(!p)fail('PDF_P_LABEL_UNSUPPORTED_DECLARATION');
   if(!assertProduct({...g.selected_product,product_label:p.product_label,label_version:p.label_version})||
       p.product_label!==g.selected_product.product_label||p.label_version!==g.selected_product.label_version)
    fail('PDF_P_LABEL_PRODUCT_MISMATCH');

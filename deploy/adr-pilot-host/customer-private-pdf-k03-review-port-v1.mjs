@@ -1,5 +1,6 @@
 // Isolated reviewer host seam, NOT an identity provider, HTTP route, or scientific-use grant.
 import {explicitSowingContextRevision,explicitSowingContextForReview} from './customer-private-pdf-explicit-sowing-context-v3.mjs';
+import {phosphorusLabelRevision,phosphorusLabelContextForReview} from './customer-private-pdf-phosphorus-label-v1.mjs';
 import {documentCountryFromTitleEvidence,supportedCropFromTitleEvidence} from './customer-private-pdf-title-context-v1.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {assertAuthorityRef,sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
@@ -18,7 +19,8 @@ const exactScopedRole=(role,actor)=>role?.principal?.type===actor.type&&role.pri
 const requestKeys=(x,k)=>x&&Object.keys(x).length===k.length&&k.every(key=>Object.hasOwn(x,key));
 const kinds=(ledger,ref,kind)=>{const r=ledger.resolve(assertAuthorityRef(ref));if(r?.ref.kind!==kind)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');return r;};
 
-function titleContextForReview(families,metadata){
+function titleContextForReview(families,metadata,claim){
+ if(metadata.sourceContextRevision===phosphorusLabelRevision)return phosphorusLabelContextForReview(families,metadata,claim);
  if(metadata.sourceContextRevision===explicitSowingContextRevision)return explicitSowingContextForReview(families,metadata);
  const adjudication={},evidence=[];
  for(const [family,record] of Object.entries(families)){
@@ -136,7 +138,7 @@ export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,
      throw fail('PRIVATE_PDF_REVIEW_LOCATOR_UNVERIFIED');
     const prior=currentDecisions.filter(r=>sameAuthorityRef(r.semanticPayload.claimCandidateRef,claim.ref));
     if(prior.length>1)throw fail('PRIVATE_PDF_REVIEW_DECISION_CONFLICT');
-    return {claim,context,c,locator,prior:prior[0],titleContext:titleContextForReview(context.semanticPayload.contextFamilies,p.runMetadata)};
+    return {claim,context,c,locator,prior:prior[0],titleContext:titleContextForReview(context.semanticPayload.contextFamilies,p.runMetadata,claim.semanticPayload)};
    });
    if(!submit)return {compilationRef:compilation.ref,originalHash:p.sourceArtifactContentHash,targetDisposition:p.runMetadata.targetDisposition,
     candidates:pairs.map(({claim,c,locator,prior,titleContext})=>({claimCandidateRef:claim.ref,page:c.page,evidenceText:c.evidenceText,

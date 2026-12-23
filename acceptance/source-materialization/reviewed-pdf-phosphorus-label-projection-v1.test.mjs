@@ -11,7 +11,7 @@ const assertion=(n=0)=>'Mineral single phosphorus fertilizer label: '+label+'; l
 const programFactId='test-exact-program-fact';
 async function labelFixture(n=0,options={}){
  const e=await createReviewedPdfSowingProjectionFixtureV2(undefined,{assertionOverrides:{phosphorus:assertion(n)},uses:{phosphorus:use},rightsPurpose:use,...options});
- const published=e.publishTestChains();
+ const published=options.automatic?await e.publishAutomaticTestChains():e.publishTestChains();
  const {fx,saved,manager}=e;
  const args={scope,season_id:saved.season_id,program_fact_id:programFactId};
  const selection={...saved,usage:use,program_fact_id:programFactId,qualifiedKnowledgeRef:published.phosphorus.qualifiedKnowledgeRef,
@@ -43,6 +43,36 @@ test('authored, reviewed single-P PDF label becomes only the scoped existing nut
  }finally{e.fx.close();}
 });
 
+test('automatic retained PDF extraction and independent native review/qualification supply the exact P label',async()=>{
+ const {e,run}=await labelFixture(0,{automatic:true});
+ try{
+  assert.throws(()=>run(),{code:'RIGHTS_DENIED'});
+  e.grantRights();
+  const p=run();
+  assert.equal(p.p_fertilizer.product_label,label);assert.equal(p.label_version,version);assert.equal(p.p_fertilizer.p2o5_mass_pct,20);
+  assert.equal(p.science_use,'LABEL_IDENTITY_ONLY_NOT_APPLICATION_AUTHORITY');
+  const counts=e.fx.state.counts().records;
+  assert.equal(counts.ClaimCandidate,1);assert.equal(counts.SourceFaithfulReviewDecision,1);assert.equal(counts.QualifiedKnowledge,1);
+  e.fx.reopen();assert.deepEqual(run(),p);
+  e.fx.revokeSourceProof();assert.throws(()=>run(),{code:'PDF_P_LABEL_DYNAMIC_ORIGIN_NOT_CURRENT'});
+ }finally{e.fx.close();}
+});
+
+test('automatic extraction does not draft compound, ambiguous, wrong-market, or out-of-range labels',async()=>{
+ for(const lines of [[assertion(5)],[assertion(),assertion()],[assertion().replace('market: NL','market: KH')],[assertion().replace('P2O5: 20%','P2O5: 120%')]]){
+  const {makeSowingPreviewPdf}=await import('./customer-private-pdf-dynamic-customer.fixture.mjs');
+  const bytes=makeSowingPreviewPdf({width:1200,titleLines:lines,includeDefaultClaims:false});
+  const e=await createReviewedPdfSowingProjectionFixtureV2(bytes);
+  try{
+   e.fx.grantPdfExtraction();
+   const draft=await e.fx.draftPort.draftClaims({actor:e.manager,slotId:e.slotId,page:1,assertCurrent:async()=>{}});
+   assert.equal(draft.reviewState,'NO_SUPPORTED_TEXT_MATCH_REVIEW_REQUIRED');
+   assert.equal(draft.compilationRef,null);
+   assert.equal(e.fx.state.counts().records.ClaimCandidate,undefined);
+  }finally{e.fx.close();}
+ }
+});
+
 test('PDF compound N+P is not a single-P product; wrong retained PDF coordinates also fail closed',async()=>{
  for(const [n,options,code] of [[5,{},'PDF_P_LABEL_UNSUPPORTED_DECLARATION'],[0,{wrongLocation:true},'PDF_P_LABEL_ORIGINAL_UNVERIFIED']]){
   const {e,run}=await labelFixture(n,options);
@@ -55,7 +85,7 @@ test('PDF compound N+P is not a single-P product; wrong retained PDF coordinates
 const pkPath=process.env.GEOX_TEST_NATIVE_PDF_PK_EVALUATOR;
 test('unchanged P/K evaluator reads the label only after independent soil/method/scope/ledger prerequisites',{skip:!pkPath},async()=>{
  const {evaluateNlMaizePKReferenceV1:evaluate,cbgvTable36Pin}=await import(pathToFileURL(pkPath));
- const {e,run,args}=await labelFixture();
+ const {e,run,args}=await labelFixture(0,{automatic:true});
  try{
   e.grantRights();
   const {p_fertilizer}=run();
