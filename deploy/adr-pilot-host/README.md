@@ -225,3 +225,22 @@ other noncooperating writers. Call synchronous `close()` on shutdown. Missing or
 malformed checkpoint, stale/absent route approval, and incomplete authority
 ports fail closed. This is not a release approval or real-customer provisioning
 procedure.
+
+To mount the existing independent reviewer workbench against that **same**
+already-open runtime, the trusted executable host can call
+`listenCustomerPrivatePdfReviewerV1({runtime, managerPrincipal,
+tokenBindings, tokenOperationPolicies, clock})` from
+`customer-source-isolation.mjs`. It binds an ephemeral loopback listener with
+only the existing reviewer workbench and review routes. It cannot reach the
+structured original intake or sowing activation routes; it does not open the
+checkpoint again. The manager and identities outside that exact organization
+and tenant are rejected even if mistakenly present with reviewer transport
+operations. Current bearer bindings and operation policies are rechecked on
+every request; the native reviewer port remains independently authoritative
+for current role, source rights and exact compilation. Configure those maps
+only from the trusted existing authentication/session boundary; do not expose
+bearer tokens in browser storage, a URL or config shipped to customers.
+Close the listener before closing the shared runtime. This is an assembly
+entry for a trusted TEST_ONLY host, not an independent identity-provider,
+new public listener, or provisioned user/role. An actual browser login bridge
+and independently authorized real reviewer and source remain required.

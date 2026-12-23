@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createCustomerPrivateOriginalIntakeV1 } from './customer-private-original-intake-v1.mjs';
 import { createReviewedSowingFieldProjectionV1 } from './reviewed-sowing-field-projection-v1.mjs';
+import { renderCustomerPdfReviewerWorkbenchV1 } from './customer-pdf-review-workbench-v1.mjs';
 
 const routes=new Map([
  ['/test-only/customer-sources/original','customerSourceOriginalIntake'],
@@ -23,10 +24,13 @@ const originalLimit=128*1024;
 const exact=(r,ks)=>r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===ks.length&&ks.every(k=>Object.hasOwn(r,k));
 const fail=(httpStatus,code)=>{throw Object.assign(new Error(code),{httpStatus,code});};
 const principalIdentity=p=>JSON.stringify({principalId:p.principalId,type:p.type,organizationId:p.organizationId,tenantId:p.tenantId??null,programIds:[...(p.programIds??[])].sort()});
-function authorize(req, op, tokenBindings, tokenOperationPolicies){
+function authorize(req, op, tokenBindings, tokenOperationPolicies, reviewerScope){
  const match=/^Bearer ([A-Za-z0-9._~+\/=-]{1,2048})$/.exec(req.headers.authorization??'');
  const p=match?tokenBindings.get(match[1]):null;
  if(p?.type!=='USER'||typeof p.principalId!=='string'||!p.principalId||!p.organizationId||!p.tenantId)fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');
+ // A reviewer-only listener must never accept the manager or another scope,
+ // even if a transport policy accidentally names a reviewer operation.
+ if(reviewerScope&&(p.principalId===reviewerScope.managerPrincipalId||p.organizationId!==reviewerScope.organizationId||p.tenantId!==reviewerScope.tenantId))fail(404,'CUSTOMER_SOURCE_NOT_ENABLED');
  const allowed=tokenOperationPolicies.get(principalIdentity(p));
  if(!Array.isArray(allowed)||!allowed.includes(op))fail(404,'CUSTOMER_SOURCE_NOT_ENABLED');
  return p;
@@ -66,10 +70,12 @@ function errorResponse(e){
 }
 
 export async function listenIsolatedCustomerSourceHostV1({
- enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,reviewerPort,reviewerWorkbench,clock=Date.now
+ enabled=false,tokenBindings,tokenOperationPolicies,withTransaction,resolveOriginalAdmission,resolveFieldSelection,reviewerPort,reviewerWorkbench,reviewerScope,clock=Date.now
 }={}){
+ if(reviewerScope!==undefined&&(!exact(reviewerScope,['managerPrincipalId','organizationId','tenantId'])||!Object.values(reviewerScope).every(x=>typeof x==='string'&&x.length>0)||!reviewerPort||!reviewerWorkbench||withTransaction!==undefined||resolveOriginalAdmission!==undefined||resolveFieldSelection!==undefined))fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+ if(reviewerScope)reviewerScope=Object.freeze({...reviewerScope});
  if(enabled===true&&(!(tokenBindings instanceof Map)||!(tokenOperationPolicies instanceof Map)
-  ||typeof withTransaction!=='function'||typeof resolveOriginalAdmission!=='function'||typeof resolveFieldSelection!=='function'
+  ||(!reviewerScope&&(typeof withTransaction!=='function'||typeof resolveOriginalAdmission!=='function'||typeof resolveFieldSelection!=='function'))
   ||typeof clock!=='function'||reviewerPort!==undefined&&(reviewerPort?.mode!=='TEST_ONLY'||typeof reviewerPort.listOriginals!=='function'||typeof reviewerPort.listCompilations!=='function'||
    typeof reviewerPort.listCandidates!=='function'||typeof reviewerPort.reviewCandidate!=='function')||reviewerWorkbench!==undefined&&(!reviewerPort||typeof reviewerWorkbench!=='function')))fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
  let writes=Promise.resolve();
@@ -79,8 +85,8 @@ export async function listenIsolatedCustomerSourceHostV1({
    if(enabled===true&&req.method==='GET'&&url.pathname===reviewerWorkbenchPath&&reviewerWorkbench){
     if(url.search)fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
     const op='customerSourcePdfReviewer:workbench';
-    const actor=authorize(req,op,tokenBindings,tokenOperationPolicies),identity=principalIdentity(actor);
-    const assertCurrent=async()=>{if(principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies))!==identity)
+    const actor=authorize(req,op,tokenBindings,tokenOperationPolicies,reviewerScope),identity=principalIdentity(actor);
+    const assertCurrent=async()=>{if(principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies,reviewerScope))!==identity)
      fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');};
     const request=()=>reviewerPort.listOriginals({actor,assertCurrent});
     const promise=writes.then(request,request);
@@ -95,16 +101,16 @@ export async function listenIsolatedCustomerSourceHostV1({
    }
    const reviewMethod=reviewerRoutes.get(url.pathname);
    const op=reviewMethod?'customerSourcePdfReviewer:'+reviewMethod:routes.get(url.pathname);
-   if(enabled!==true||req.method!=='POST'||(reviewMethod?!reviewerPort:!operations.has(op)))return respond(res,404,{code:'CUSTOMER_SOURCE_NOT_ENABLED'});
+   if(enabled!==true||req.method!=='POST'||(reviewMethod?!reviewerPort:reviewerScope||!operations.has(op)))return respond(res,404,{code:'CUSTOMER_SOURCE_NOT_ENABLED'});
    if(url.search)fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
-   const sessionIdentity=principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies));
+   const sessionIdentity=principalIdentity(authorize(req,op,tokenBindings,tokenOperationPolicies,reviewerScope));
    const body=await readJson(req,reviewMethod?8192:inputLimit);
    if(reviewMethod){
     const keys=[...(reviewMethod==='listOriginals'?[]:['slotId']),...(['listOriginals','listCompilations'].includes(reviewMethod)?[]:['compilationRef']),
      ...(reviewMethod==='reviewCandidate'?['claimCandidateRef','disposition','reasonCodes',...(Object.hasOwn(body??{},'contextAdjudication')?['contextAdjudication']:[])]:[])];
     if(!exact(body,keys))fail(400,'CUSTOMER_SOURCE_REQUEST_INVALID');
     const principal=()=>{
-     const current=authorize(req,op,tokenBindings,tokenOperationPolicies);
+     const current=authorize(req,op,tokenBindings,tokenOperationPolicies,reviewerScope);
      if(principalIdentity(current)!==sessionIdentity)fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');
      return current;
     };
@@ -118,7 +124,7 @@ export async function listenIsolatedCustomerSourceHostV1({
    const isRead=op==='customerSourceOriginalReadback';
    const checked=isIntake?originalInput(body):body;
    const request=()=>withTransaction({write:isIntake,run:({ledger,artifactStore})=>{
-    const principal=authorize(req,op,tokenBindings,tokenOperationPolicies);
+    const principal=authorize(req,op,tokenBindings,tokenOperationPolicies,reviewerScope);
     if(principalIdentity(principal)!==sessionIdentity)fail(401,'CUSTOMER_SOURCE_UNAUTHENTICATED');
     // Bind the adapters to the server-authenticated session, never request actor/scope.
     const session=Object.freeze({});
@@ -144,4 +150,18 @@ export async function listenIsolatedCustomerSourceHostV1({
   server.listen(0,'127.0.0.1',()=>{server.removeListener('error',reject);resolve();});
  });
  return server;
+}
+
+// Reuse the existing independent reviewer HTTP surface with the already-open
+// private PDF runtime. This is deliberately not a bootstrap or a second state
+// writer. The executable host supplies its existing trusted, live token maps;
+// neither transport policy nor the same-field route grants scientific rights.
+export function listenCustomerPrivatePdfReviewerV1({runtime,managerPrincipal,tokenBindings,tokenOperationPolicies,clock=Date.now}={}){
+ if(runtime?.mode!=='TEST_ONLY'||runtime.binding?.mode!=='TEST_ONLY'||managerPrincipal?.type!=='USER'||
+    typeof runtime.close!=='function'||typeof runtime.dynamicReadback?.readOriginal!=='function'||
+    !runtime.reviewerPort||!(tokenBindings instanceof Map)||!(tokenOperationPolicies instanceof Map))
+  fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
+ return listenIsolatedCustomerSourceHostV1({enabled:true,tokenBindings,tokenOperationPolicies,
+  reviewerPort:runtime.reviewerPort,reviewerWorkbench:renderCustomerPdfReviewerWorkbenchV1,clock,
+  reviewerScope:{managerPrincipalId:managerPrincipal.principalId,organizationId:managerPrincipal.organizationId,tenantId:managerPrincipal.tenantId}});
 }
