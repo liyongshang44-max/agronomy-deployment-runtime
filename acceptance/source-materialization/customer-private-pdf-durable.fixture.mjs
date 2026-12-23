@@ -3,11 +3,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {AuthorityLedger} from '../../packages/provenance/src/index.mjs';
 import {SourceRegistry,sourceContentHash} from '../../packages/source-registry/src/index.mjs';
-import {publishRightsPolicy,publishRightsGrant} from '../../packages/rights-authority/src/index.mjs';
+import {publishRightsPolicy,publishRightsGrant,publishRightsRevocation} from '../../packages/rights-authority/src/index.mjs';
 import {createCustomerPrivateOriginalIntakeV1} from '../../deploy/adr-pilot-host/customer-private-original-intake-v1.mjs';
 import {openDurableCustomerSourceStateV1} from '../../deploy/adr-pilot-host/customer-source-durable-state.mjs';
 
 
+import {createCustomerPrivatePdfK02DraftPortV1} from '../../deploy/adr-pilot-host/customer-private-pdf-k02-draft-port-v1.mjs';
 import {createCustomerPrivatePdfGuardedPortV1} from '../../deploy/adr-pilot-host/customer-private-pdf-guarded-port-v1.mjs';
 export const aciarPdfSha256='sha256:5e9e64e89b304bd2a6311f148172352652870e1d860febcbf8b656606f1ee512';
 export function makeSowingPreviewPdf(){
@@ -28,7 +29,8 @@ export function makeSowingPreviewPdf(){
 // Isolated authority fixture only. Inputs are exact bytes, not a JSON surrogate.
 export function createDurableCustomerPdfFixtureV1({original,real=false,fieldId='test-pdf-field',
  slotId:requestedSlotId='test-aciar-original-pdf',actor:callerActor=null,readerActor=null,
- organizationId=callerActor?.organizationId??'test-pdf-organization',tenantId=callerActor?.tenantId??'test-pdf-tenant'}){
+ organizationId=callerActor?.organizationId??'test-pdf-organization',tenantId=callerActor?.tenantId??'test-pdf-tenant',
+ sourceCountryHint=real?'KH':null,targetCountry=null}){
  const digest=sourceContentHash(original);
  const dir=mkdtempSync(join(tmpdir(),'adr-aciar-original-')),statePath=join(dir,'state.json');
  const bootstrapLedger=new AuthorityLedger(),registry=new SourceRegistry({ledger:bootstrapLedger});
@@ -69,7 +71,35 @@ export function createDurableCustomerPdfFixtureV1({original,real=false,fieldId='
  state=openDurableCustomerSourceStateV1({statePath,bootstrapLedger});
  const makePort=()=>createCustomerPrivatePdfGuardedPortV1({testOnly:true,state,fieldId,pdfSlots:[slotId],resolveOriginalAdmission,clock:()=>now});
  const guardedPort=Object.freeze({mode:'TEST_ONLY',intakeOriginal:input=>makePort().intakeOriginal(input),readbackOriginal:input=>makePort().readbackOriginal(input)});
- return Object.freeze({guardedPort,resolveOriginalAdmission,clock:()=>now,fieldId,slotId,scope,uploader,reader,foreign,uploadSession,readSession,crossTenant,operation,statePath,digest,until,makePort,
+ const extractOps=['READ_FOR_EXTRACTION','EXTRACT_CLAIM'];
+ const extractionPurpose='CUSTOMER_PRIVATE_PDF_PAGE_EXTRACTION_TEST_ONLY';
+ let extractionSerial=0,activeExtractionGrants=[];
+ function grantPdfExtraction(operations=extractOps){
+  if(!Array.isArray(operations)||operations.length===0||new Set(operations).size!==operations.length||
+     !operations.every(op=>extractOps.includes(op)))throw Error('TEST_PDF_EXTRACTION_OPERATIONS_INVALID');
+  const id='test-pdf-extraction-grant-'+(++extractionSerial),issued=new Date(now).toISOString();
+  const ref=state.withTransaction({write:true,run:({ledger})=>publishRightsGrant({ledger,logicalId:id,version:'1',
+   rightsPolicyRef:policy.ref,subjectRef:originalSource.ref,grantee:{...scope,principalId:reader.principalId},
+   rules:operations.map(operation=>({operation,purposes:[extractionPurpose],jurisdictions:['KH'],obligations:[]})),
+   validFrom:issued,validUntil:until,grantorPrincipal:owner,audit:{...audit(id),occurredAt:issued}}).ref});
+  activeExtractionGrants.push(ref);return ref;
+ }
+ function revokePdfExtraction(){
+  if(!activeExtractionGrants.length)return;
+  const issued=new Date(now).toISOString();
+  state.withTransaction({write:true,run:({ledger})=>{
+   for(const ref of activeExtractionGrants){
+    const id=ref.logicalId+'-revoke';
+    publishRightsRevocation({ledger,logicalId:id,version:'1',rightsGrantRef:ref,effectiveAt:issued,
+     reasonCodes:['LICENSE_TERMINATED'],revokerPrincipal:owner,audit:{...audit(id),occurredAt:issued}});
+   }
+  }});
+  activeExtractionGrants=[];
+ }
+ const draftPort=Object.freeze({mode:'TEST_ONLY',draftClaims:input=>createCustomerPrivatePdfK02DraftPortV1({
+  testOnly:true,state,fieldId,pdfSlots:[slotId],resolveOriginalAdmission,sourceCountryHint,targetCountry,clock:()=>now
+ }).draftClaims(input)});
+ return Object.freeze({guardedPort,draftPort,grantPdfExtraction,revokePdfExtraction,resolveOriginalAdmission,clock:()=>now,fieldId,slotId,scope,uploader,reader,foreign,uploadSession,readSession,crossTenant,operation,statePath,digest,until,makePort,
   get state(){return state;},reopen(){state.close();state=openDurableCustomerSourceStateV1({statePath});},
   setReadAdmitted(value){readAdmitted=value;},setIntakeChecks(value){remainingIntakeChecks=value;},setNow(value){now=value;},
   close(){try{state.close();}finally{rmSync(dir,{recursive:true,force:true});}}
