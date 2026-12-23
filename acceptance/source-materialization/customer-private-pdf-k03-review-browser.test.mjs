@@ -57,3 +57,28 @@ test('same source durable manager record and existing independent reviewer workb
  await assert.rejects(starting,{code:'CUSTOMER_SOURCE_RUNTIME_CLOSED'});
  assert.deepEqual(external,[]);console.log('PASS REAL_PDF_SAME_NATIVE_RUNTIME_REVIEWER_ONLY_BROWSER_CUSTODY_REVOKE_TEST_ONLY');
 });
+
+test('reviewer listener supports only explicit live credential verification, no static token fallback',async t=>{
+ const {makeSowingPreviewPdf}=await import('./customer-private-pdf-dynamic-customer.fixture.mjs');
+ const original=makeSowingPreviewPdf(),manager={type:'USER',principalId:'live-manager',organizationId:'test-dynamic-org',tenantId:'test-dynamic-tenant'};
+ const reviewer={...manager,principalId:'live-reviewer'},fx=createDynamicPdfCustomerFixtureV1({original,actor:manager,reviewerActor:reviewer});
+ let runtime,host;t.after(()=>{runtime?.close();fx.close();});
+ const assertCurrent=async()=>{},receipt=await fx.registrationPort.registerOriginal({actor:manager,sourceSelection:fx.sourceSelection,assertCurrent,readBytes:async()=>original});
+ fx.grantPdfExtraction();await fx.draftPort.draftClaims({actor:manager,slotId:receipt.slotId,page:1,assertCurrent});fx.grantPdfReview();fx.state.close();
+ const route={mode:'TEST_ONLY',fieldId:fx.fieldId,approvalRef:'live-review-fixture',validUntil:fx.until,pdfSlots:[],sourceSelections:[fx.sourceSelection]};
+ runtime=openCustomerPrivatePdfRuntimeV1({testOnly:true,statePath:fx.statePath,route,clock:fx.clock,authority:{...fx.runtimeAuthority,assertRouteAdmission:()=>true,authenticateCustomer:()=>null,resolveSowingSelection:()=>null,resolvePhosphorusSelection:()=>null}});
+ const key=p=>JSON.stringify({principalId:p.principalId,type:p.type,organizationId:p.organizationId,tenantId:p.tenantId,programIds:[]});
+ const ops=['workbench','listOriginals','listCompilations','listCandidates','reviewCandidate'].map(x=>'customerSourcePdfReviewer:'+x);
+ const policies=new Map([[key(reviewer),ops],[key(manager),ops]]);let allowed=true,calls=0;
+ const long='a'.repeat(2500),resolveReviewerCredential=async token=>{calls++;return allowed&&token===long?reviewer:token==='manager'?manager:null;};
+ const options={runtime,managerPrincipal:manager,tokenOperationPolicies:policies,resolveReviewerCredential,clock:fx.clock};
+ await assert.rejects(listenCustomerPrivatePdfReviewerV1({...options,tokenBindings:new Map([[long,reviewer]])}),{code:'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED'});
+ host=await listenCustomerPrivatePdfReviewerV1(options);
+ const url='http://127.0.0.1:'+host.address().port+'/test-only/customer-sources/private-pdf/reviewer/';
+ const get=token=>fetch(url+'workbench',{headers:{authorization:'Bearer '+token}});
+ assert.equal((await get('manager')).status,404);
+ assert.equal((await get('revoked')).status,401);
+ const r=await get(long);assert.equal(r.status,200);assert.match(await r.text(),/const sessionGateway=true;/);
+ const before=calls;allowed=false;assert.equal((await get(long)).status,401);assert.equal(calls,before+1);
+ assert.equal((await fetch(url+'workbench?scope=other',{headers:{authorization:'Bearer '+long}})).status,400);
+});

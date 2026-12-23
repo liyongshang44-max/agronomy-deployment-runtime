@@ -244,5 +244,15 @@ The shared runtime owns at most one such listener: closing the runtime also
 closes admission/listener (including closed-during-start), and a separately
 closed listener releases its registration. This is an assembly
 entry for a trusted TEST_ONLY host, not an independent identity-provider,
-new public listener, or provisioned user/role. An actual browser login bridge
-and independently authorized real reviewer and source remain required.
+new public listener, or provisioned user/role. For the existing same-origin FDW session gateway, the trusted host may supply
+`resolveReviewerCredential` instead of `tokenBindings` (not both). This
+asynchronous callback must revalidate the existing formal provider credential
+and return only its independently authorized, exact ADR principal, or null.
+The listener never decodes, caches or issues tokens; it verifies at admission,
+again inside the serialized request, and at the existing native currentness
+checks. The independently enforced transport operation policy and native
+review role/source/compilation rights are unchanged. In this mode the browser
+uses the FDW same-origin session's CSRF and request ID, not bearer storage.
+The already authorized test-only gateway must forward only its exact reviewer
+paths to this listener and preserve its nonce CSP. A trusted host and
+independently authorized real reviewer and source remain required.
