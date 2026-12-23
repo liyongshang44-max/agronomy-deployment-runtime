@@ -213,12 +213,15 @@ only admits reachability; native operations still independently enforce
 applicable rights and review/qualification. The optional structured and fixed
 PDF lists do not authorize any unlisted slot.
 
-Use a private POSIX directory with the existing one-process custody requirement
-and executable `/usr/bin/pdftotext`. Windows Node is not a compatible host
+Use a private Linux POSIX directory with the existing one-process custody requirement
+and executable `/usr/bin/pdftotext` and `/usr/bin/flock`. Windows Node is not a compatible host
 for this composition. The same runtime instance must serve all of its
-consumers; the underlying guard rejects duplicate opens in the same process,
-not a second process or network writer. The host must arrange deployment
-exclusivity and call the synchronous `close()` on shutdown. Missing or
+consumers. The durable store rejects duplicate opens within and across cooperating
+processes on the same local filesystem using a private, stable `.custody.lock`
+inode with a nonblocking kernel lock held for the whole lifetime. Do not delete
+or replace the lock file; kernel ownership releases on normal close or process
+exit, including a crash. This does not authorize shared/network filesystems or
+other noncooperating writers. Call synchronous `close()` on shutdown. Missing or
 malformed checkpoint, stale/absent route approval, and incomplete authority
 ports fail closed. This is not a release approval or real-customer provisioning
 procedure.

@@ -7,6 +7,7 @@ import {
   readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {
   createAuthorityRecoveryCheckpoint, restoreAuthorityRecoveryCheckpoint
 } from '../../packages/recovery-operations/src/index.mjs';
@@ -75,7 +76,7 @@ function readCurrent(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = fstatSync(fd);
-    if (!stat.isFile() || (stat.mode & 0o077) || stat.size <= 0 || stat.size > stateLimit)
+    if (!stat.isFile() || stat.nlink !== 1 || (stat.mode & 0o077) || stat.size <= 0 || stat.size > stateLimit)
       throw Error('CUSTOMER_SOURCE_STATE_FILE_REJECTED');
     const stored = JSON.parse(readFileSync(fd, 'utf8'));
     if (!exact(stored, ['schema','checkpoint','objects','integrity'])
@@ -128,6 +129,37 @@ function publish(path, bytes, create, hooks) {
   }
 }
 
+// The original single-writer requirement must also hold across processes.
+// Linux flock locks the shared open file description inherited by its child.
+// Keep the FD for the runtime lifetime; kernel releases it even after a crash.
+// Never remove the lock inode or infer authority from its mere existence.
+function acquireCustody(path) {
+  const lockPath=path+'.custody.lock';
+  let fd;
+  const assertCurrent=()=>{
+    try {
+      const held=fstatSync(fd),named=lstatSync(lockPath);
+      if (!held.isFile() || !named.isFile() || held.nlink!==1 || named.nlink!==1 ||
+          (held.mode&0o077) || held.dev!==named.dev || held.ino!==named.ino)
+        throw Error();
+    } catch { throw Error('CUSTOMER_SOURCE_CUSTODY_LOCK_INVALID'); }
+  };
+  try {
+    fd=openSync(lockPath,constants.O_CREAT|constants.O_RDWR|constants.O_NOFOLLOW,0o600);
+    assertCurrent();
+    const result=spawnSync('/usr/bin/flock',['--nonblock','--exclusive','3'],{
+      stdio:['ignore','ignore','ignore',fd],timeout:5000
+    });
+    if (result.error || result.status===null || result.status>1) throw Error('CUSTOMER_SOURCE_CUSTODY_LOCK_UNAVAILABLE');
+    if (result.status===1) throw Error('CUSTOMER_SOURCE_STATE_ALREADY_OPEN');
+    assertCurrent();
+    return Object.freeze({assertCurrent,release(){closeSync(fd);}});
+  } catch(cause) {
+    if(fd!==undefined)closeSync(fd);
+    throw cause;
+  }
+}
+
 export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,beforePublish=()=>{}}={}) {
   if (typeof statePath !== 'string' || !isAbsolute(statePath) || typeof beforePublish !== 'function')
     throw TypeError('CUSTOMER_SOURCE_DURABLE_PATH_REQUIRED');
@@ -137,17 +169,21 @@ export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,befo
     throw Error('CUSTOMER_SOURCE_PRIVATE_DIRECTORY_REQUIRED');
   const path=join(dir,basename(statePath));
   if (active.has(path)) throw Error('CUSTOMER_SOURCE_STATE_ALREADY_OPEN');
+  const custody=acquireCustody(path);
   // Open is distinct from bootstrap. A missing or corrupt file is never seeded
   // implicitly and previous or temporary files are never substituted.
-  if (bootstrapLedger !== undefined) {
-    publish(path, encode(bootstrapLedger,new Map()),true,{beforePublish:()=>{},committed:()=>{}});
-  }
-  readCurrent(path);
-  active.add(path);
+  try {
+    if (bootstrapLedger !== undefined) {
+      publish(path, encode(bootstrapLedger,new Map()),true,{beforePublish:custody.assertCurrent,committed:()=>{}});
+    }
+    custody.assertCurrent();readCurrent(path);custody.assertCurrent();
+    active.add(path);
+  } catch(cause) {custody.release();throw cause;}
   let open=false, closed=false, uncertain=false;
   const enter = () => {
     if (closed || open) throw Error('CUSTOMER_SOURCE_DURABLE_TRANSACTION_UNAVAILABLE');
     if (uncertain) throw fail(new Error('CUSTOMER_SOURCE_DURABLE_OUTCOME_UNCONFIRMED'));
+    try {custody.assertCurrent();}catch(cause){uncertain=true;throw fail(cause);}
     open=true;
   };
   return Object.freeze({
@@ -185,7 +221,7 @@ export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,befo
         if (write) {
           let committed=false;
           try {
-            publish(path,encode(ledger,objects),false,{beforePublish,committed:()=>{committed=true;}});
+            publish(path,encode(ledger,objects),false,{beforePublish:()=>{beforePublish();custody.assertCurrent();},committed:()=>{committed=true;}});
           } catch(cause) {
             // The old canonical state is still valid for a pre-rename abort.
             // A late failure may not accept requests before controlled reopen.
@@ -209,7 +245,7 @@ export function openDurableCustomerSourceStateV1({statePath,bootstrapLedger,befo
       if (open) throw Error('CUSTOMER_SOURCE_TRANSACTION_STILL_OPEN');
       if (closed) return;
       closed=true;
-      active.delete(path);
+      try{custody.release();}finally{active.delete(path);}
     }
   });
 }

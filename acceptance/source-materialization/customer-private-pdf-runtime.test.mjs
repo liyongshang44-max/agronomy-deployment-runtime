@@ -123,3 +123,31 @@ test('cold-restored private checkpoint retains exact native K04 proofs without r
   }finally{rt?.close();fx.close();}
  }
 });
+
+// Native local kernel custody: a second process may not overwrite the same
+// checkpoint, and a killed process must not leave a stale lock blocking recovery.
+test('durable private checkpoint admits one OS process, releases after crash, and retains exact bytes',async()=>{
+ const {spawn,spawnSync}=await import('node:child_process');const {once}=await import('node:events');
+ const {openDurableCustomerSourceStateV1:durable}=await import('../../deploy/adr-pilot-host/customer-source-durable-state.mjs');
+ const original=makeSowingPreviewPdf(),actor={type:'USER',principalId:'manager',tenantId:'tenant',organizationId:'org'},reviewer={...actor,principalId:'reviewer'};
+ const fx=createDynamicPdfCustomerFixtureV1({original,actor,reviewerActor:reviewer});
+ const url=new URL('../../deploy/adr-pilot-host/customer-source-durable-state.mjs',import.meta.url).href;
+ const script=`import {openDurableCustomerSourceStateV1 as open} from ${JSON.stringify(url)};try{const state=open({statePath:process.argv[1]});console.log('OPENED');if(process.argv[2]==='hold')setInterval(()=>{},1000);else state.close();}catch(e){console.log(e.message);process.exitCode=2;}`;
+ let child,restored;
+ try{
+  const bytes=readFileSync(fx.statePath),counts=fx.state.counts();
+  const denied=spawnSync(process.execPath,['--input-type=module','-e',script,fx.statePath],{encoding:'utf8',timeout:10000});
+  assert.equal(denied.status,2);assert.match(denied.stdout,/CUSTOMER_SOURCE_STATE_ALREADY_OPEN/);
+  assert.deepEqual(readFileSync(fx.statePath),bytes);
+  fx.state.close();
+  child=spawn(process.execPath,['--input-type=module','-e',script,fx.statePath,'hold'],{stdio:['ignore','pipe','pipe']});
+  await new Promise((ok,fail)=>{
+   const timer=setTimeout(()=>fail(Error('CHILD_LOCK_READY_TIMEOUT')),10000);
+   let out='';child.stdout.on('data',x=>{out+=String(x);if(out.includes('OPENED')){clearTimeout(timer);ok();}});
+   child.once('error',e=>{clearTimeout(timer);fail(e);});child.once('exit',()=>{clearTimeout(timer);if(!out.includes('OPENED'))fail(Error('CHILD_LOCK_DID_NOT_OPEN'));});
+  });
+  assert.throws(()=>durable({statePath:fx.statePath}),/CUSTOMER_SOURCE_STATE_ALREADY_OPEN/);
+  const exited=once(child,'exit');child.kill('SIGKILL');await exited;child=undefined;
+  restored=durable({statePath:fx.statePath});assert.deepEqual(restored.counts(),counts);assert.deepEqual(readFileSync(fx.statePath),bytes);
+ }finally{if(child){const exited=once(child,'exit');if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited;}}restored?.close();fx.close();}
+});
