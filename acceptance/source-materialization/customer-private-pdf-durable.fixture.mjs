@@ -69,7 +69,7 @@ export function createDurableCustomerPdfFixtureV1({original,real=false,fieldId='
  state=openDurableCustomerSourceStateV1({statePath,bootstrapLedger});
  const makePort=()=>createCustomerPrivatePdfGuardedPortV1({testOnly:true,state,fieldId,pdfSlots:[slotId],resolveOriginalAdmission,clock:()=>now});
  const guardedPort=Object.freeze({mode:'TEST_ONLY',intakeOriginal:input=>makePort().intakeOriginal(input),readbackOriginal:input=>makePort().readbackOriginal(input)});
- return Object.freeze({guardedPort,fieldId,slotId,scope,uploader,reader,foreign,uploadSession,readSession,crossTenant,operation,statePath,digest,until,makePort,
+ return Object.freeze({guardedPort,resolveOriginalAdmission,clock:()=>now,fieldId,slotId,scope,uploader,reader,foreign,uploadSession,readSession,crossTenant,operation,statePath,digest,until,makePort,
   get state(){return state;},reopen(){state.close();state=openDurableCustomerSourceStateV1({statePath});},
   setReadAdmitted(value){readAdmitted=value;},setIntakeChecks(value){remainingIntakeChecks=value;},setNow(value){now=value;},
   close(){try{state.close();}finally{rmSync(dir,{recursive:true,force:true});}}
