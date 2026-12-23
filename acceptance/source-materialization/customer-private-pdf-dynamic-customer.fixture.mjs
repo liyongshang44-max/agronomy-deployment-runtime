@@ -59,7 +59,7 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
    dynamicReadback:makeDynamic(),targetCountry:country,clock:fx.clock});
  const registrationPort=Object.freeze({mode:'TEST_ONLY',
   preflight:input=>makePort().preflight(input),registerOriginal:input=>makePort().registerOriginal(input)});
- const dynamicReadback=Object.freeze({mode:'TEST_ONLY',listOriginals:input=>makeDynamic().listOriginals(input),
+ const dynamicReadback=Object.freeze({mode:'TEST_ONLY',listOriginals:input=>makeDynamic().listOriginals(input),listOriginalsWithReviewStatus:input=>makeDynamic().listOriginalsWithReviewStatus(input),
   readOriginal:input=>makeDynamic().readOriginal(input),resolveOriginalAdmission:input=>makeDynamic().resolveOriginalAdmission(input)});
  const draftPort=Object.freeze({mode:'TEST_ONLY',draftClaims:input=>makeDraft().draftClaims(input)});
  const makeReviewer=()=>createCustomerPrivatePdfK03ReviewPortV1({testOnly:true,state:fx.state,fieldId:fx.fieldId,pdfSlots:[],

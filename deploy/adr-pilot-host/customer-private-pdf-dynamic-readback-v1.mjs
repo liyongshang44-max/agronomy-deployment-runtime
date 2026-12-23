@@ -72,7 +72,24 @@ export function createCustomerPrivatePdfDynamicReadbackV1({testOnly,state,fieldI
   return matches.length===1?matches[0]:null;
  }
 
- async function listOriginals(input){
+ // Manager-facing business status only: exact retained original, no reviewer
+ // identity/reason/excerpts, no auto-select of latest and no science authority.
+ function reviewStatus(ledger,originalRef,originalHash){
+  const records=ledger.exportSnapshot().records,versions=records.filter(x=>x.ref.kind==='ScientificCompilationResult'&&x.semanticPayload?.outputAuthority==='PROPOSAL_ONLY'&&sameAuthorityRef(x.semanticPayload.sourceArtifactRef,originalRef)&&x.semanticPayload.sourceArtifactContentHash===originalHash);
+  if(versions.length>32)throw fail('PRIVATE_PDF_DYNAMIC_LIST_LIMIT');
+  let pending=0,accepted=0,rejected=0;const seen=[];
+  for(const v of versions){const refs=v.semanticPayload.claimCandidateRefs;
+   if(!Array.isArray(refs)||refs.length>2)throw fail('PRIVATE_PDF_DYNAMIC_REVIEW_STATUS_UNCONFIRMED');
+   for(const ref of refs){if(seen.some(x=>sameAuthorityRef(x,ref)))throw fail('PRIVATE_PDF_DYNAMIC_REVIEW_STATUS_UNCONFIRMED');seen.push(ref);
+    const c=ledger.resolve(ref);if(c.ref.kind!=='ClaimCandidate'||!sameAuthorityRef(c.semanticPayload.sourceArtifactRef,originalRef)||c.semanticPayload.sourceArtifactContentHash!==originalHash)throw fail('PRIVATE_PDF_DYNAMIC_REVIEW_STATUS_UNCONFIRMED');
+    const decisions=records.filter(x=>x.ref.kind==='SourceFaithfulReviewDecision'&&sameAuthorityRef(x.semanticPayload.claimCandidateRef,ref));
+    if(decisions.length>1)throw fail('PRIVATE_PDF_DYNAMIC_REVIEW_STATUS_UNCONFIRMED');
+    if(!decisions.length)pending++;else if(decisions[0].semanticPayload.disposition==='ACCEPT_SOURCE_FAITHFUL')accepted++;else if(decisions[0].semanticPayload.disposition==='REJECT_SOURCE_FAITHFUL')rejected++;else throw fail('PRIVATE_PDF_DYNAMIC_REVIEW_STATUS_UNCONFIRMED');
+   }
+  }
+  return {candidate_versions:versions.length,pending_count:pending,source_faithful_accepted_count:accepted,source_faithful_rejected_count:rejected,scientificUse:'NOT_GRANTED_BY_REVIEW_STATUS'};
+ }
+ async function listOriginals(input,includeReviewStatus=false){
   if(!input||Object.keys(input).length!==3||!Object.hasOwn(input,'actor')||!Object.hasOwn(input,'sourceSelection')||
      typeof input.assertCurrent!=='function'||!sources.has(input.sourceSelection)||!validActor(input.actor))
    throw fail('PRIVATE_PDF_DYNAMIC_READ_DENIED');
@@ -84,7 +101,7 @@ export function createCustomerPrivatePdfDynamicReadbackV1({testOnly,state,fieldI
    const result=[];
    for(const record of runtime.ledger.exportSnapshot().records){
     const found=matchArtifact(runtime,record,actor,sourceSelection,current,at);
-    if(found){const {grant,originalRef,...meta}=found;result.push(meta);}
+    if(found){const {grant,originalRef,...meta}=found;result.push(includeReviewStatus?{...meta,reviewStatus:reviewStatus(runtime.ledger,originalRef,meta.originalHash)}:meta);}
     if(result.length>64)throw fail('PRIVATE_PDF_DYNAMIC_LIST_LIMIT');
    }
    return result.sort((a,b)=>a.slotId.localeCompare(b.slotId));
@@ -108,5 +125,5 @@ export function createCustomerPrivatePdfDynamicReadbackV1({testOnly,state,fieldI
   await assertCurrent();
   return Object.freeze(metadata);
  }
- return Object.freeze({mode:'TEST_ONLY',resolveOriginalAdmission,listOriginals,readOriginal});
+ return Object.freeze({mode:'TEST_ONLY',resolveOriginalAdmission,listOriginals,listOriginalsWithReviewStatus:input=>listOriginals(input,true),readOriginal});
 }
