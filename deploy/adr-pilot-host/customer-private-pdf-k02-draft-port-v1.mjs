@@ -11,7 +11,8 @@ const capability='CUSTOMER_PRIVATE_PDF_PAGE_EXTRACTION_TEST_ONLY';
 const label=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/.test(x);
 const country=x=>x===null||typeof x==='string'&&/^[A-Z]{2}$/.test(x);
 const fail=code=>Object.assign(Error(code),{code});
-const version='1';
+const version='2';
+const contextVersion='RETAINED_PDF_TITLE_SOURCE_CONTEXT_V2';
 const normalizedTextV1='PDFTOTEXT_RAW_UTF8_NORM_SPACE_V1';
 const draftPatterns=[
  {key:'sowing-depth',kind:'SOWING_DEPTH',unit:'cm',pattern:/\b(?:planting depth|sowing depth|depth of)\s*(?:of\s+|is\s+)?(\d{1,2}(?:\.\d{1,2})?)\s*(?:to|[-–])\s*(\d{1,2}(?:\.\d{1,2})?)\s*cm\b/gi},
@@ -33,7 +34,25 @@ async function verifiedPageText(bytes,page){
  return frames[0].replace(/\s+/g,' ').trim();
 }
 
-function propose(page,text){
+function titleSourceContext(text){
+ const families=Object.fromEntries(SOURCE_CONTEXT_FAMILIES.map(f=>[f,{status:'NOT_REPORTED',dimensions:[]}]));
+ // Recognize this explicit bibliographic form only; arbitrary mentions are not source scope.
+ const title=/^Field Crop Manual:\s*(Maize)\s+(A Guide to Upland Production in (Cambodia))\b/i.exec(text);
+ if(!title)return {families,region:null,crop:null,titlePageTextHash:digestText(text)};
+ const titlePageTextHash=digestText(text);
+ function dimension(hint,value,evidenceText){
+  const start=text.indexOf(evidenceText);
+  return {semanticHint:hint,valueCandidate:value,supportClass:'EXPLICIT_SOURCE',
+   sourceLocator:{kind:'DOCUMENT_COORDINATE',scheme:'PDF_PAGE_TEXT_V1',
+    coordinates:{page:1,evidenceText,start,endExclusive:start+evidenceText.length,pageTextHash:titlePageTextHash,
+     offsetUnit:'UTF16_CODE_UNIT',normalizer:normalizedTextV1},evidenceHash:digestText(evidenceText)}};
+ }
+ families.BIOLOGICAL={status:'REPORTED',dimensions:[dimension('document.crop.identity','MAIZE',title[1])]};
+ families.JURISDICTION_ECONOMIC={status:'REPORTED',dimensions:[dimension('document.regional.scope','KH',title[2])]};
+ return {families,region:'KH',crop:'MAIZE',titlePageTextHash};
+}
+
+function propose(page,text,context){
  const claims=[],pageTextHash=digestText(text);
  for(const config of draftPatterns){
   const matches=[...text.matchAll(config.pattern)];
@@ -46,7 +65,7 @@ function propose(page,text){
    sourceLocator:{kind:'DOCUMENT_COORDINATE',scheme:'PDF_PAGE_TEXT_V1',
     coordinates:{page,evidenceText,start,endExclusive:start+evidenceText.length,pageTextHash,offsetUnit:'UTF16_CODE_UNIT',normalizer:normalizedTextV1},
     evidenceHash:digestText(evidenceText)},
-   sourceContext:Object.fromEntries(SOURCE_CONTEXT_FAMILIES.map(f=>[f,{status:'NOT_REPORTED',dimensions:[]}]))
+   sourceContext:context.families
   });
  }
  return {claims,pageTextHash};
@@ -89,8 +108,11 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
    if(sourceContentHash(bytes)!==receipt.originalHash)throw fail('PRIVATE_PDF_DRAFT_ORIGINAL_INVALID');
    return {ref:receipt.originalRef,hash:receipt.originalHash,bytes};
   }});
-  const {claims,pageTextHash}=propose(page,await verifiedPageText(original.bytes,page));
-  const status=sourceCountryHint&&targetCountry&&sourceCountryHint!==targetCountry?'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED':'PENDING_INDEPENDENT_REVIEW';
+  const pageText=await verifiedPageText(original.bytes,page);
+  const context=titleSourceContext(page===1?pageText:await verifiedPageText(original.bytes,1));
+  const {claims,pageTextHash}=propose(page,pageText,context);
+  // The prior enum is retained for UI interoperability; evidence is the title, not the configuration hint.
+  const status=context.region&&targetCountry&&context.region!==targetCountry?'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED':'PENDING_INDEPENDENT_REVIEW';
   const shape={originalHash:original.hash,page,targetDisposition:status,scientificUse:'NOT_GRANTED_BY_DRAFT',productionAuthority:false};
   await assertCurrent();
   const stored=state.withTransaction({write:claims.length>0,run:runtime=>{
@@ -99,17 +121,19 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
    if(receipt.originalHash!==original.hash||!isDeepStrictEqual(receipt.originalRef,original.ref))
     throw fail('PRIVATE_PDF_DRAFT_ORIGINAL_CHANGED');
    if(!claims.length)return {...shape,reviewState:'NO_SUPPORTED_TEXT_MATCH_REVIEW_REQUIRED',claimCandidateRefs:[],compilationRef:null};
-   const identity=digestText(JSON.stringify([fieldId,actor.organizationId,actor.tenantId,slotId,original.ref,page,pageTextHash,status,sourceCountryHint,targetCountry])).slice(7);
+   const identity=digestText(JSON.stringify([fieldId,actor.organizationId,actor.tenantId,slotId,original.ref,page,pageTextHash,contextVersion,context.titlePageTextHash,status,context.region,targetCountry])).slice(7);
    const logicalId='private-pdf-k02:'+identity;
    const validate=result=>{
     const p=result?.semanticPayload;
     if(p?.outputAuthority!=='PROPOSAL_ONLY'||p.sourceArtifactContentHash!==original.hash||
-       !isDeepStrictEqual(p.sourceArtifactRef,original.ref)||p.runMetadata?.pageTextHash!==pageTextHash||
+       !isDeepStrictEqual(p.sourceArtifactRef,original.ref)||p.runMetadata?.pageTextHash!==pageTextHash||p.runMetadata?.sourceContextRevision!==contextVersion||
+       p.runMetadata?.titlePageTextHash!==context.titlePageTextHash||
        p.claimCandidateRefs?.length!==claims.length)throw fail('PRIVATE_PDF_DRAFT_CONFLICT');
     for(const [i,ref] of p.claimCandidateRefs.entries()){
      const row=ledger.resolve(ref)?.semanticPayload;
      if(row?.authorityClass!=='CANDIDATE_PROPOSAL'||row.sourceArtifactContentHash!==original.hash||
-        !isDeepStrictEqual(row.sourceLocator,claims[i].sourceLocator))throw fail('PRIVATE_PDF_DRAFT_CONFLICT');
+        !isDeepStrictEqual(row.sourceLocator,claims[i].sourceLocator)||
+        !isDeepStrictEqual(ledger.resolve(p.sourceContextCandidateRefs[i])?.semanticPayload?.contextFamilies,context.families))throw fail('PRIVATE_PDF_DRAFT_CONFLICT');
     }
     return {...shape,reviewState:'PENDING_INDEPENDENT_REVIEW',claimCandidateRefs:p.claimCandidateRefs,compilationRef:result.ref};
    };
@@ -121,7 +145,8 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
     implementationVersion:version,configuration:{normalizer:normalizedTextV1},audit:{eventId:logicalId+':def',occurredAt,actor:auditActor}});
    const {result}=new ScientificCompiler({ledger,sourceRegistry:registry}).materializeCompilationProposal({
     compilationLogicalId:logicalId,version,sourceArtifactRef:original.ref,compilerDefinitionRef:def.ref,
-    proposal:{claims,runMetadata:{reviewState:'PENDING_INDEPENDENT_REVIEW',pageTextHash,documentRegionHint:sourceCountryHint,targetCountry,targetDisposition:status}},
+    proposal:{claims,runMetadata:{reviewState:'PENDING_INDEPENDENT_REVIEW',pageTextHash,sourceContextRevision:contextVersion,titlePageTextHash:context.titlePageTextHash,documentRegionHint:context.region,
+     documentCropHint:context.crop,documentContextEvidence:context.region?'RETAINED_PDF_TITLE_PAGE':'NOT_REPORTED',targetCountry,targetDisposition:status}},
     audit:{eventId:logicalId+':extract',occurredAt,actor:auditActor,inputRefs:[...new Map(refs.map(r=>[JSON.stringify(r),r])).values()]}
    });
    rights();

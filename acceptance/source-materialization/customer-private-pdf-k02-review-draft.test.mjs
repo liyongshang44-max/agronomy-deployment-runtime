@@ -11,7 +11,7 @@ for(const real of [false,true])test(real?'native ACIAR PDF draft uses K02 with v
  const digest=sourceContentHash(original),page=real?22:1;
  if(real)assert.equal(digest,aciarPdfSha256);
  const actor={type:'USER',principalId:'test-same-pdf-actor',organizationId:'test-pdf-review-org',tenantId:'test-pdf-review-tenant'};
- const fx=createDurableCustomerPdfFixtureV1({original,real,targetCountry:'NL',actor});
+ const fx=createDurableCustomerPdfFixtureV1({original,real,sourceCountryHint:'US',targetCountry:'NL',actor});
  const request={actor,slotId:fx.slotId,page,assertCurrent:async()=>{}};
  try{
   await fx.guardedPort.intakeOriginal({actor:fx.uploader,slotId:fx.slotId,bytes:original,assertCurrent:request.assertCurrent});
@@ -39,6 +39,22 @@ for(const real of [false,true])test(real?'native ACIAR PDF draft uses K02 with v
   fx.state.withTransaction({write:false,run:({ledger})=>{
    const p=ledger.resolve(pending.compilationRef).semanticPayload;
    assert.equal(p.outputAuthority,'PROPOSAL_ONLY');
+   assert.equal(p.runMetadata.documentRegionHint,real?'KH':null);
+   assert.equal(p.runMetadata.documentCropHint,real?'MAIZE':null);
+   assert.equal(p.runMetadata.documentContextEvidence,real?'RETAINED_PDF_TITLE_PAGE':'NOT_REPORTED');
+   assert.equal(p.runMetadata.sourceContextRevision,'RETAINED_PDF_TITLE_SOURCE_CONTEXT_V2');
+   for(const ref of p.sourceContextCandidateRefs){
+    const families=ledger.resolve(ref).semanticPayload.contextFamilies;
+    assert.equal(families.BIOLOGICAL.status,real?'REPORTED':'NOT_REPORTED');
+    assert.equal(families.JURISDICTION_ECONOMIC.status,real?'REPORTED':'NOT_REPORTED');
+    if(real)for(const family of ['BIOLOGICAL','JURISDICTION_ECONOMIC']){
+     const d=families[family].dimensions[0];
+     assert.equal(d.supportClass,'EXPLICIT_SOURCE');
+     assert.equal(d.sourceLocator.coordinates.page,1);
+     assert.equal(d.sourceLocator.coordinates.pageTextHash,p.runMetadata.titlePageTextHash);
+     assert.equal(d.sourceLocator.evidenceHash,sourceContentHash(Buffer.from(d.sourceLocator.coordinates.evidenceText)));
+    }
+   }
    const rows=pending.claimCandidateRefs.map(ref=>ledger.resolve(ref).semanticPayload);
    assert.deepEqual(rows.map(x=>x.structured),[
     {quantity:'SOWING_DEPTH',range:[2,5],unit:'cm'},

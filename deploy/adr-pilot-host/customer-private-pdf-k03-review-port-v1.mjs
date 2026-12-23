@@ -1,4 +1,5 @@
 // Isolated reviewer host seam, NOT an identity provider, HTTP route, or scientific-use grant.
+import {isDeepStrictEqual} from 'node:util';
 import {assertAuthorityRef,sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
 import {authorizeKnowledgeInspection,recordAuthorizationDecision} from '../../packages/authorization/src/index.mjs';
 import {evaluateRightsReadOnly} from '../../packages/rights-authority/src/index.mjs';
@@ -15,17 +16,37 @@ const exactScopedRole=(role,actor)=>role?.principal?.type===actor.type&&role.pri
 const requestKeys=(x,k)=>x&&Object.keys(x).length===k.length&&k.every(key=>Object.hasOwn(x,key));
 const kinds=(ledger,ref,kind)=>{const r=ledger.resolve(assertAuthorityRef(ref));if(r?.ref.kind!==kind)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');return r;};
 
+function titleContextForReview(families,metadata){
+ const adjudication={},evidence=[];
+ for(const [family,record] of Object.entries(families)){
+  if(record.status==='NOT_REPORTED'&&record.dimensions?.length===0){adjudication[family]=[];continue;}
+  const expected=family==='BIOLOGICAL'?['document.crop.identity','MAIZE','crop.code','Maize']:
+   family==='JURISDICTION_ECONOMIC'?['document.regional.scope','KH','document.region.country','A Guide to Upland Production in Cambodia']:null;
+  const d=record.dimensions?.[0],loc=d?.sourceLocator,c=loc?.coordinates;
+  if(metadata.sourceContextRevision!=='RETAINED_PDF_TITLE_SOURCE_CONTEXT_V2'||record.status!=='REPORTED'||
+     record.dimensions?.length!==1||!expected||d.semanticHint!==expected[0]||d.valueCandidate!==expected[1]||
+     d.supportClass!=='EXPLICIT_SOURCE'||loc?.kind!=='DOCUMENT_COORDINATE'||loc.scheme!=='PDF_PAGE_TEXT_V1'||
+     c?.page!==1||typeof c.evidenceText!=='string'||c.evidenceText.toLowerCase()!==expected[3].toLowerCase()||
+     !Number.isSafeInteger(c.start)||c.start<0||c.endExclusive!==c.start+c.evidenceText.length||
+     c.pageTextHash!==metadata.titlePageTextHash||digest(c.evidenceText)!==loc.evidenceHash)
+   return {adjudication:null,evidence:[]};
+  adjudication[family]=[{semanticId:expected[2],valueType:'CATEGORY'}];
+  evidence.push({family,value:d.valueCandidate,page:c.page,evidenceText:c.evidenceText,evidenceHash:loc.evidenceHash,pageTextHash:c.pageTextHash});
+ }
+ return {adjudication,evidence};
+}
+
 export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,pdfSlots,resolveReviewSelection,clock=Date.now}={}){
  if(testOnly!==true||typeof state?.withTransaction!=='function'||!label(fieldId)||!Array.isArray(pdfSlots)||
    pdfSlots.length<1||pdfSlots.length>16||!pdfSlots.every(label)||new Set(pdfSlots).size!==pdfSlots.length||
    typeof resolveReviewSelection!=='function'||typeof clock!=='function')throw fail('PRIVATE_PDF_REVIEW_CONFIGURATION_INVALID');
  const slots=new Set(pdfSlots);
  async function run(input,submit){
-  const keys=['actor','slotId','assertCurrent',...(submit?['claimCandidateRef','disposition','reasonCodes']:[])];
+  const keys=['actor','slotId','assertCurrent',...(submit?['claimCandidateRef','disposition','reasonCodes',...(Object.hasOwn(input??{},'contextAdjudication')?['contextAdjudication']:[])]:[])];
   if(!requestKeys(input,keys)||typeof input.assertCurrent!=='function'||!label(input.slotId))
    throw fail('PRIVATE_PDF_REVIEW_REQUEST_INVALID');
   const {slotId,assertCurrent}=input,actor=structuredClone(input.actor);
-  const requested=submit?structuredClone({claimCandidateRef:input.claimCandidateRef,disposition:input.disposition,reasonCodes:input.reasonCodes}):null;
+  const requested=submit?structuredClone({claimCandidateRef:input.claimCandidateRef,disposition:input.disposition,reasonCodes:input.reasonCodes,contextAdjudication:input.contextAdjudication}):null;
   if(!slots.has(slotId)||actor?.type!=='USER'||![actor.principalId,actor.organizationId,actor.tenantId].every(label))
    throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
   if(submit&&(!Array.isArray(requested.reasonCodes)||requested.reasonCodes.length>8||!requested.reasonCodes.every(label)||
@@ -81,26 +102,28 @@ export function createCustomerPrivatePdfK03ReviewPortV1({testOnly,state,fieldId,
      throw fail('PRIVATE_PDF_REVIEW_LOCATOR_UNVERIFIED');
     const prior=currentDecisions.filter(r=>sameAuthorityRef(r.semanticPayload.claimCandidateRef,claim.ref));
     if(prior.length>1)throw fail('PRIVATE_PDF_REVIEW_DECISION_CONFLICT');
-    return {claim,context,c,locator,prior:prior[0]};
+    return {claim,context,c,locator,prior:prior[0],titleContext:titleContextForReview(context.semanticPayload.contextFamilies,p.runMetadata)};
    });
    if(!submit)return {compilationRef:compilation.ref,originalHash:p.sourceArtifactContentHash,targetDisposition:p.runMetadata.targetDisposition,
-    candidates:pairs.map(({claim,c,locator,prior})=>({claimCandidateRef:claim.ref,page:c.page,evidenceText:c.evidenceText,
+    candidates:pairs.map(({claim,c,locator,prior,titleContext})=>({claimCandidateRef:claim.ref,page:c.page,evidenceText:c.evidenceText,
      evidenceHash:locator.evidenceHash,pageTextHash:c.pageTextHash,disposition:prior?.semanticPayload.disposition??'PENDING_INDEPENDENT_REVIEW',
-     reviewRef:prior?.ref??null})),productionAuthority:false};
+     reviewRef:prior?.ref??null,sourceContextEvidence:titleContext.evidence})),productionAuthority:false};
    const pair=pairs.find(x=>sameAuthorityRef(x.claim.ref,requested.claimCandidateRef));
    if(!pair)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');
    if(pair.prior)throw fail('PRIVATE_PDF_REVIEW_ALREADY_RECORDED');
-   // No approval of missing geographic applicability or unadjudicated contexts
-   // through this small reviewer screen; full governed K03 remains separate.
-   if(requested.disposition==='ACCEPT_SOURCE_FAITHFUL'&&(
-     p.runMetadata.targetDisposition==='OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED'||
-     Object.values(pair.context.semanticPayload.contextFamilies).some(f=>f.status!=='NOT_REPORTED'||f.dimensions?.length!==0)))
-    throw fail('PRIVATE_PDF_REVIEW_NEEDS_FULL_CONTEXT');
+   // Source fidelity is separate from applying a reference in the target field.
+   // Only the narrow verified title semantics are mapped here.
+   if(requested.disposition==='ACCEPT_SOURCE_FAITHFUL'){
+    const expected=pair.titleContext.adjudication;
+    if(!expected)throw fail('PRIVATE_PDF_REVIEW_NEEDS_FULL_CONTEXT');
+    const reported=Object.fromEntries(Object.entries(expected).filter(([,values])=>values.length));
+    if(!isDeepStrictEqual(requested.contextAdjudication??{},reported))throw fail('PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT_ADJUDICATION_REQUIRED');
+   }
    const id='private-pdf-review:'+pair.claim.ref.semanticHash.slice(7),audit=eventId=>({eventId,occurredAt:now,actor:{id:actor.principalId,type:actor.type}});
    const authorization=recordAuthorizationDecision({ledger,decision,audit:audit(id+':authorization')});
    const reviewed=new SourceFaithfulReviewService({ledger}).reviewCandidate({
     reviewLogicalId:id,reviewVersion:'1',compilationResultRef:compilation.ref,claimCandidateRef:pair.claim.ref,sourceContextCandidateRef:pair.context.ref,
-    disposition:requested.disposition,reasonCodes:requested.reasonCodes,contextAdjudication:{},reviewPrincipal:actor,
+    disposition:requested.disposition,reasonCodes:requested.reasonCodes,contextAdjudication:requested.contextAdjudication??{},reviewPrincipal:actor,
     authorizationDecisionAuditRef:authorization.ref,claimLogicalId:id+':claim',claimVersion:'1',
     sourceContextLogicalId:id+':context',sourceContextVersion:'1',audit:audit(id+':review')
    });

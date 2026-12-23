@@ -9,7 +9,7 @@ import {createCustomerPrivatePdfK03ReviewPortV1} from '../../deploy/adr-pilot-ho
 import {createDurableCustomerPdfFixtureV1,aciarPdfSha256,makeSowingPreviewPdf} from './customer-private-pdf-durable.fixture.mjs';
 
 const fixturePath=process.env.GEOX_TEST_ACIAR_MAIZE_PDF;
-for(const real of [false,true])test(real?'real ACIAR PDF: independently authorized reviewer lists exact source page and persists K03 rejection':
+for(const real of [false,true])test(real?'real ACIAR PDF: independent reviewer explicitly accepts retained title context without field applicability':
  'authored PDF: trusted reviewer accepts a source assertion only, then reopens review',{skip:real&&!fixturePath},async()=>{
  const original=real?readFileSync(fixturePath):makeSowingPreviewPdf(), page=real?22:1;
  const hash=sourceContentHash(original);
@@ -60,9 +60,18 @@ for(const real of [false,true])test(real?'real ACIAR PDF: independently authoriz
    assert.equal(row.evidenceHash,sourceContentHash(Buffer.from(row.evidenceText)));
   }
   const target={...request,claimCandidateRef:pending.candidates[0].claimCandidateRef,
-   disposition:real?'REJECT_SOURCE_FAITHFUL':'ACCEPT_SOURCE_FAITHFUL',reasonCodes:real?['MATERIAL_SOURCE_CONTEXT_OMITTED']:[]};
-  if(real)await assert.rejects(makePort().reviewCandidate({...target,disposition:'ACCEPT_SOURCE_FAITHFUL'}),
-   {code:'PRIVATE_PDF_REVIEW_NEEDS_FULL_CONTEXT'});
+   disposition:'ACCEPT_SOURCE_FAITHFUL',reasonCodes:[]};
+  if(real){
+   assert.equal(pending.targetDisposition,'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED');
+   const citations=pending.candidates[0].sourceContextEvidence;
+   assert.deepEqual(citations.map(c=>[c.family,c.value,c.page]),[['BIOLOGICAL','MAIZE',1],['JURISDICTION_ECONOMIC','KH',1]]);
+   assert.ok(citations.every(c=>sourceContentHash(Buffer.from(c.evidenceText))===c.evidenceHash));
+   await assert.rejects(makePort().reviewCandidate(target),{code:'PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT_ADJUDICATION_REQUIRED'});
+   await assert.rejects(makePort().reviewCandidate({...target,contextAdjudication:{BIOLOGICAL:[{semanticId:'wrong.semantic.id',valueType:'CATEGORY'}]}}),
+    {code:'PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT_ADJUDICATION_REQUIRED'});
+   target.contextAdjudication={BIOLOGICAL:[{semanticId:'crop.code',valueType:'CATEGORY'}],
+    JURISDICTION_ECONOMIC:[{semanticId:'document.region.country',valueType:'CATEGORY'}]};
+  }else assert.deepEqual(pending.candidates[0].sourceContextEvidence,[]);
   remainingReviewChecks=1;
   await assert.rejects(makePort().reviewCandidate(target),{code:'PRIVATE_PDF_REVIEW_SELECTION_DENIED'});
   assert.equal(fx.state.counts().records.SourceFaithfulReviewDecision,undefined);
@@ -70,7 +79,7 @@ for(const real of [false,true])test(real?'real ACIAR PDF: independently authoriz
   const decision=await makePort().reviewCandidate(target);
   assert.equal(decision.productionAuthority,false);
   assert.equal(decision.disposition,target.disposition);
-  assert.equal(decision.claimRef?.kind??null,real?null:'Claim');
+  assert.equal(decision.claimRef?.kind??null,'Claim');
   await assert.rejects(makePort().reviewCandidate(target),{code:'PRIVATE_PDF_REVIEW_ALREADY_RECORDED'});
   fx.reopen();
   const reopened=await makePort().listCandidates(request);

@@ -10,7 +10,7 @@ import {sourceContentHash} from '../../packages/source-registry/src/index.mjs';
 import {createDurableCustomerPdfFixtureV1,aciarPdfSha256,makeSowingPreviewPdf} from './customer-private-pdf-durable.fixture.mjs';
 
 const file=process.env.GEOX_TEST_ACIAR_MAIZE_PDF;
-for(const real of [false,true])test(real?'ACIAR PDF: existing K03 independent reviewer rejects incomplete source context, NL not applied':
+for(const real of [false,true])test(real?'ACIAR PDF: existing K03 independent reviewer rejects an isolated proposed use because local seed context is unreported, NL not applied':
  'authored PDF: independent K03 acceptance is source assertion only, not a sowing qualification',
  {skip:real&&!file},async()=>{
  const original=real?readFileSync(file):makeSowingPreviewPdf(),digest=sourceContentHash(original);
@@ -59,10 +59,11 @@ for(const real of [false,true])test(real?'ACIAR PDF: existing K03 independent re
     assert.equal(sourceLocator.coordinates.page,page);
     assert.equal(sourceLocator.coordinates.evidenceText,assertion);
     assert.equal(sourceLocator.evidenceHash,sourceContentHash(Buffer.from(assertion)));
-    // The Cambodia original is not rejected merely for being non-NL: the K02
-    // pair lacks material regional scope from the paper, so accepting the pair
-    // as a source-faithful standalone assertion would lose its context.
-    if(real)assert.equal(row.context.semanticPayload.contextFamilies.JURISDICTION_ECONOMIC.status,'NOT_REPORTED');
+    // Separate independent rejection fixture; verified cover geography does not supply seed context.
+    if(real){
+     assert.equal(row.context.semanticPayload.contextFamilies.JURISDICTION_ECONOMIC.status,'REPORTED');
+     assert.equal(row.context.semanticPayload.contextFamilies.MANAGEMENT.status,'NOT_REPORTED');
+    }
     const input={reviewLogicalId:'test-pdf-review-'+i,reviewVersion:'1',compilationResultRef:draft.compilationRef,
      claimCandidateRef:row.claim.ref,sourceContextCandidateRef:row.context.ref,
      disposition:real?'REJECT_SOURCE_FAITHFUL':'ACCEPT_SOURCE_FAITHFUL',
