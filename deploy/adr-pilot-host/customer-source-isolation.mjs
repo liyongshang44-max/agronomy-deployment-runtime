@@ -156,12 +156,22 @@ export async function listenIsolatedCustomerSourceHostV1({
 // private PDF runtime. This is deliberately not a bootstrap or a second state
 // writer. The executable host supplies its existing trusted, live token maps;
 // neither transport policy nor the same-field route grants scientific rights.
-export function listenCustomerPrivatePdfReviewerV1({runtime,managerPrincipal,tokenBindings,tokenOperationPolicies,clock=Date.now}={}){
+export async function listenCustomerPrivatePdfReviewerV1({runtime,managerPrincipal,tokenBindings,tokenOperationPolicies,clock=Date.now}={}){
  if(runtime?.mode!=='TEST_ONLY'||runtime.binding?.mode!=='TEST_ONLY'||managerPrincipal?.type!=='USER'||
-    typeof runtime.close!=='function'||typeof runtime.dynamicReadback?.readOriginal!=='function'||
+    typeof runtime.close!=='function'||typeof runtime.registerReviewerClose!=='function'||typeof runtime.dynamicReadback?.readOriginal!=='function'||
     !runtime.reviewerPort||!(tokenBindings instanceof Map)||!(tokenOperationPolicies instanceof Map))
   fail(503,'CUSTOMER_SOURCE_CONFIGURATION_REQUIRED');
- return listenIsolatedCustomerSourceHostV1({enabled:true,tokenBindings,tokenOperationPolicies,
-  reviewerPort:runtime.reviewerPort,reviewerWorkbench:renderCustomerPdfReviewerWorkbenchV1,clock,
-  reviewerScope:{managerPrincipalId:managerPrincipal.principalId,organizationId:managerPrincipal.organizationId,tenantId:managerPrincipal.tenantId}});
+ let server,cancelled=false;
+ const release=runtime.registerReviewerClose(()=>{
+  cancelled=true;
+  if(server){server.close();server.closeIdleConnections?.();}
+ });
+ try{
+  server=await listenIsolatedCustomerSourceHostV1({enabled:true,tokenBindings,tokenOperationPolicies,
+   reviewerPort:runtime.reviewerPort,reviewerWorkbench:renderCustomerPdfReviewerWorkbenchV1,clock,
+   reviewerScope:{managerPrincipalId:managerPrincipal.principalId,organizationId:managerPrincipal.organizationId,tenantId:managerPrincipal.tenantId}});
+  if(cancelled){server.close();server.closeIdleConnections?.();fail(503,'CUSTOMER_SOURCE_RUNTIME_CLOSED');}
+  server.once('close',release);
+  return server;
+ }catch(e){release();throw e;}
 }

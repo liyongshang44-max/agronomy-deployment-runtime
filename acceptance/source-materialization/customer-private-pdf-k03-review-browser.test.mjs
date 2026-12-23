@@ -28,6 +28,7 @@ test('same source durable manager record and existing independent reviewer workb
   origin='http://127.0.0.1:'+host.address().port;url=origin+'/test-only/customer-sources/private-pdf/reviewer/workbench';
  };
  fx.state.close();await launch();
+ await assert.rejects(listenCustomerPrivatePdfReviewerV1({runtime,managerPrincipal:manager,tokenBindings:tokens,tokenOperationPolicies:policies,clock:fx.clock}),{code:'CUSTOMER_PDF_RUNTIME_REVIEWER_LISTENER_ALREADY_BOUND'});
  const get=(token)=>fetch(url,{headers:{Authorization:'Bearer '+token}});
  assert.equal((await get('manager-test-token')).status,404); // even with a wrong transport allowlist
  assert.equal((await get('foreign-test-token')).status,404);
@@ -49,5 +50,10 @@ test('same source durable manager record and existing independent reviewer workb
  const summary=await managerList();assert.deepEqual(summary[0].reviewStatus,{candidate_versions:1,pending_count:0,source_faithful_accepted_count:1,source_faithful_rejected_count:1,scientificUse:'NOT_GRANTED_BY_REVIEW_STATUS'});assert.equal(JSON.stringify(summary).includes(reviewer.principalId),false);
  fx.revokeRead();await assert.rejects(managerList(),/PRIVATE_PDF_DYNAMIC_READ_DENIED/);fx.grantRead();
  await closeHost();runtime.close();await launch();await page.goto(url);await open();await expect(cards.first().getByText('原文忠实性已接受；未取得科学应用资格',{exact:true})).toBeVisible();await expect(cards.nth(1).getByText('原文忠实性已拒绝',{exact:true})).toBeVisible();assert.deepEqual((await managerList())[0].reviewStatus,summary[0].reviewStatus);
- fx.revokePdfReview();await page.getByRole('button',{name:'查看有权审核的原件'}).click();await expect(page.getByRole('region',{name:'独立审核候选'})).toHaveCount(0);await expect(page.getByRole('status')).toHaveText(/当前审核授权不可用|当前授权范围内没有可审核的原件/);tokens.delete('reviewer-test-token');assert.equal((await get('reviewer-test-token')).status,401);tokens.set('reviewer-test-token',reviewer);fx.grantSourceProof();routeCurrent=false;assert.notEqual((await get('reviewer-test-token')).status,200);assert.deepEqual(external,[]);console.log('PASS REAL_PDF_SAME_NATIVE_RUNTIME_REVIEWER_ONLY_BROWSER_CUSTODY_REVOKE_TEST_ONLY');
+ fx.revokePdfReview();await page.getByRole('button',{name:'查看有权审核的原件'}).click();await expect(page.getByRole('region',{name:'独立审核候选'})).toHaveCount(0);await expect(page.getByRole('status')).toHaveText(/当前审核授权不可用|当前授权范围内没有可审核的原件/);tokens.delete('reviewer-test-token');assert.equal((await get('reviewer-test-token')).status,401);tokens.set('reviewer-test-token',reviewer);fx.grantSourceProof();routeCurrent=false;assert.notEqual((await get('reviewer-test-token')).status,200);
+ const closed=new Promise(resolve=>host.once('close',resolve));runtime.close();await closed;assert.equal(host.listening,false);host=null;
+ routeCurrent=true;runtime=openCustomerPrivatePdfRuntimeV1({testOnly:true,statePath:fx.statePath,clock:fx.clock,route,authority:auth});
+ const starting=listenCustomerPrivatePdfReviewerV1({runtime,managerPrincipal:manager,tokenBindings:tokens,tokenOperationPolicies:policies,clock:fx.clock});runtime.close();
+ await assert.rejects(starting,{code:'CUSTOMER_SOURCE_RUNTIME_CLOSED'});
+ assert.deepEqual(external,[]);console.log('PASS REAL_PDF_SAME_NATIVE_RUNTIME_REVIEWER_ONLY_BROWSER_CUSTODY_REVOKE_TEST_ONLY');
 });

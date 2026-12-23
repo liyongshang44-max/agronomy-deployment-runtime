@@ -240,7 +240,9 @@ every request; the native reviewer port remains independently authoritative
 for current role, source rights and exact compilation. Configure those maps
 only from the trusted existing authentication/session boundary; do not expose
 bearer tokens in browser storage, a URL or config shipped to customers.
-Close the listener before closing the shared runtime. This is an assembly
+The shared runtime owns at most one such listener: closing the runtime also
+closes admission/listener (including closed-during-start), and a separately
+closed listener releases its registration. This is an assembly
 entry for a trusted TEST_ONLY host, not an independent identity-provider,
 new public listener, or provisioned user/role. An actual browser login bridge
 and independently authorized real reviewer and source remain required.

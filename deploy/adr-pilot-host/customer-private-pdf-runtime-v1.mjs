@@ -29,7 +29,7 @@ export function openCustomerPrivatePdfRuntimeV1({testOnly,statePath,route,author
  const binding=Object.freeze({mode:'TEST_ONLY',fieldId,approvalRef:route.approvalRef,validUntil:route.validUntil,
   structuredSlots:Object.freeze([...(route.structuredSlots??[])]),pdfSlots:Object.freeze([...pdfSlots]),sourceSelections:Object.freeze([...sourceSelections])});
  const sources=new Set(sourceSelections),until=Date.parse(binding.validUntil);
- let closed=false;
+ let closed=false,reviewerClose=null;
  function ensureRoute(){
   const now=clock();
   if(closed||!Number.isFinite(now)||now>=until||trusted.assertRouteAdmission(binding)!==true)
@@ -93,6 +93,14 @@ export function openCustomerPrivatePdfRuntimeV1({testOnly,statePath,route,author
    return result;
   }
   return Object.freeze({mode:'TEST_ONLY',binding,
+   // One independently authenticated reviewer listener may share this
+   // runtime. Closing custody first stops admission and the listener.
+   registerReviewerClose(close){
+    ensureRoute();
+    if(typeof close!=='function'||reviewerClose)throw fail('CUSTOMER_PDF_RUNTIME_REVIEWER_LISTENER_ALREADY_BOUND');
+    reviewerClose=close;
+    return ()=>{if(reviewerClose===close)reviewerClose=null;};
+   },
    originalPort:Object.freeze({intakeOriginal:input=>original(true,input),readbackOriginal:input=>original(false,input)}),
    pdfOriginalPort:fixed?Object.freeze({mode:'TEST_ONLY',intakeOriginal:wrap(fixed,'intakeOriginal'),readbackOriginal:wrap(fixed,'readbackOriginal')}):undefined,
    registrationPort:Object.freeze({mode:'TEST_ONLY',preflight:wrap(registration,'preflight',i=>sources.has(i.sourceSelection)),
@@ -104,7 +112,7 @@ export function openCustomerPrivatePdfRuntimeV1({testOnly,statePath,route,author
     listCandidates:wrap(reviewer,'listCandidates'),reviewCandidate:wrap(reviewer,'reviewCandidate')}),
    projectSowing:(session,req)=>project(createReviewedPdfSowingFieldProjectionV2,trusted.resolveSowingSelection,session,req),
    projectPhosphorus:(session,req)=>project(createReviewedPdfPhosphorusLabelProjectionV1,trusted.resolvePhosphorusSelection,session,req),
-   close(){if(!closed){durable.close();closed=true;}}
+   close(){closed=true;const fn=reviewerClose;reviewerClose=null;try{fn?.();}finally{durable.close();}}
   });
  }catch(e){durable.close();throw e;}
 }
