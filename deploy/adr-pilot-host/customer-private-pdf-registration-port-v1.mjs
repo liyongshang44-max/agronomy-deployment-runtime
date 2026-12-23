@@ -4,6 +4,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {createCustomerPrivateOriginalIntakeV1} from './customer-private-original-intake-v1.mjs';
 import {SourceRegistry,sourceContentHash} from '../../packages/source-registry/src/index.mjs';
 import {evaluateRightsReadOnly} from '../../packages/rights-authority/src/index.mjs';
+import {applyApprovedArtifactExcerptV1} from './customer-private-pdf-approved-excerpt-v1.mjs';
 
 const PURPOSE='CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL';
 const ORIGIN_MODES=new Set(['TRUSTED_SOURCE_PROVENANCE','AUTHORIZED_CUSTOMER_OWNER']);
@@ -19,9 +20,9 @@ export const deriveRegisteredPdfIdentityV1=({organizationId,tenantId,fieldId,sou
  return {slotId:'private-pdf-'+identity,artifactId:'private-pdf-artifact-'+identity};
 };
 
-export function createCustomerPrivatePdfRegistrationPortV1({testOnly,state,fieldId,resolveRegistration,verifySourceOriginal,isSourceProofCurrent,clock=Date.now}={}){
+export function createCustomerPrivatePdfRegistrationPortV1({testOnly,state,fieldId,resolveRegistration,verifySourceOriginal,isSourceProofCurrent,resolveApprovedArtifactExcerpt,clock=Date.now}={}){
  if(testOnly!==true||typeof state?.withTransaction!=='function'||!label(fieldId)||
-  typeof resolveRegistration!=='function'||typeof verifySourceOriginal!=='function'||typeof isSourceProofCurrent!=='function'||typeof clock!=='function')throw malformed();
+  typeof resolveRegistration!=='function'||typeof verifySourceOriginal!=='function'||typeof isSourceProofCurrent!=='function'||(resolveApprovedArtifactExcerpt!==undefined&&typeof resolveApprovedArtifactExcerpt!=='function')||typeof clock!=='function')throw malformed();
 
  function currentRegistration({ledger,artifactStore},actor,sourceSelection){
   const now=clock();
@@ -99,6 +100,9 @@ export function createCustomerPrivatePdfRegistrationPortV1({testOnly,state,field
       registrationOriginProof:{mode:proof.mode,authorityId:proof.authorityId,evidenceId:proof.evidenceId}};
     }});
    const result=native.intakeOriginal(session,{slotId,bytes});
+   requireCurrentProof();
+   applyApprovedArtifactExcerptV1({ledger:runtime.ledger,actor,registration:before,fieldId,sourceSelection,slotId,result,resolveApprovedArtifactExcerpt,clock});
+   requireCurrentProof();
    return Object.freeze({slotId,originalRef:result.originalRef,sourceRef:result.sourceRef,originalHash:result.originalHash,
     byteLength:result.byteLength,mediaType:result.mediaType,scientificUse:result.scientificUse});
   }});

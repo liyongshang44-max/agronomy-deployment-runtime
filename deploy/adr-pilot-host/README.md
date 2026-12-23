@@ -256,3 +256,36 @@ uses the FDW same-origin session's CSRF and request ID, not bearer storage.
 The already authorized test-only gateway must forward only its exact reviewer
 paths to this listener and preserve its nonce CSP. A trusted host and
 independently authorized real reviewer and source remain required.
+
+### Explicit, independently authorized original-faithfulness test custody
+
+`bootstrapOwnerPrivatePdfTestAuthorityV1` is a trusted local operator seam
+for a **new** isolated private TEST_ONLY checkpoint. It requires an exact
+current owner-approved single-source scope, three distinct human principals
+(rights owner, manager, independent reviewer), independently checked
+publisher/license evidence and exact original/evidence bytes. The native
+source registry, existing RightsPolicy/RightsGrant, built-in
+AGRONOMY_REVIEWER role and existing inspection governance are used; the
+authorization is at most 48 hours. No identity creation, no HTTP approval
+route, no production rights, no qualification or deployment scope. The
+bootstrap never pre-seeds the original. It cannot overwrite a checkpoint;
+the trusted operator keeps the exact returned native refs privately.
+
+`createOwnerPrivatePdfTestAuthorityV1` binds the existing native registration,
+read, extraction, and source-faithfulness review ports to those refs, exact
+PDF digest, field and currently active independently authorized scope. The
+trusted host must recheck the actual owner approval, source license and
+independent real identities; none may be inferred from browser input or
+a fixture/unauthenticated JSON file. Scientific projection ports are denied.
+
+On the existing manager's successful ordinary upload, an optional
+independent `resolveApprovedArtifactExcerpt` trusted port can materialize
+only the previously authorized exact artifact's DISPLAY_EXCERPT grant in
+the same single-writer transaction. It requires the independently existing
+reviewer source-read grant, exact built-in role, source governance without
+qualification/deployment scope, exact policy owner separate from both users,
+and the exact original hash/ref and validity window. Absent approval yields
+no grant; malformed or changed approval fails closed without partial write.
+A retry cannot replace or reissue a revoked prior grant. No other native
+rights or roles are minted by this registration hook, and the existing
+scientific-use and qualification gates are unchanged.

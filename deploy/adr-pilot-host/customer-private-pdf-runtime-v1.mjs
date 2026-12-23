@@ -24,7 +24,8 @@ export function openCustomerPrivatePdfRuntimeV1({testOnly,statePath,route,author
     !validIds(route.pdfSlots)||!validIds(route.structuredSlots??[])||route.pdfSlots.some(s=>route.structuredSlots?.includes(s))||typeof route.validUntil!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(route.validUntil)||
     !Number.isFinite(Date.parse(route.validUntil)))
   throw fail('CUSTOMER_PDF_RUNTIME_ROUTE_REQUIRED');
- const trusted=Object.freeze(Object.fromEntries(required.map(k=>[k,authority[k]])));
+ if(authority.resolveApprovedArtifactExcerpt!==undefined&&typeof authority.resolveApprovedArtifactExcerpt!=='function')throw fail('CUSTOMER_PDF_RUNTIME_TRUSTED_AUTHORITIES_REQUIRED');
+ const trusted=Object.freeze({...Object.fromEntries(required.map(k=>[k,authority[k]])),...(authority.resolveApprovedArtifactExcerpt?{resolveApprovedArtifactExcerpt:authority.resolveApprovedArtifactExcerpt}:{})});
  const {fieldId,pdfSlots,sourceSelections}=route;
  const binding=Object.freeze({mode:'TEST_ONLY',fieldId,approvalRef:route.approvalRef,validUntil:route.validUntil,
   structuredSlots:Object.freeze([...(route.structuredSlots??[])]),pdfSlots:Object.freeze([...pdfSlots]),sourceSelections:Object.freeze([...sourceSelections])});
@@ -55,7 +56,7 @@ export function openCustomerPrivatePdfRuntimeV1({testOnly,statePath,route,author
   const scopedOriginal=details=>trusted.resolveOriginalAdmission({...details,fieldId});
   const dyn=createCustomerPrivatePdfDynamicReadbackV1({...ports,resolveReadAdmission:trusted.resolveReadAdmission,isSourceProofCurrent:trusted.isSourceProofCurrent});
   const registration=createCustomerPrivatePdfRegistrationPortV1({...ports,resolveRegistration:trusted.resolveRegistration,
-   verifySourceOriginal:trusted.verifySourceOriginal,isSourceProofCurrent:trusted.isSourceProofCurrent});
+   verifySourceOriginal:trusted.verifySourceOriginal,isSourceProofCurrent:trusted.isSourceProofCurrent,resolveApprovedArtifactExcerpt:trusted.resolveApprovedArtifactExcerpt});
   const draft=createCustomerPrivatePdfK02DraftPortV1({...ports,resolveOriginalAdmission:scopedOriginal,dynamicReadback:dyn});
   const reviewer=createCustomerPrivatePdfK03ReviewPortV1({...ports,resolveReviewSelection:trusted.resolveReviewSelection,dynamicReadback:dyn});
   const fixed=pdfSlots.length?createCustomerPrivatePdfGuardedPortV1({...ports,resolveOriginalAdmission:scopedOriginal}):null;
