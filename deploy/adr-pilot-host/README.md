@@ -198,3 +198,27 @@ To run the original suite against the new adapter on Node 24:
 ```sh
 node acceptance/source-materialization/customer-source-isolation-http.test.mjs --durable
 ```
+
+### In-process TEST_ONLY private PDF composition
+
+`openCustomerPrivatePdfRuntimeV1` in `customer-private-pdf-runtime-v1.mjs`
+reopens an existing private checkpoint and assembles the native guarded
+original, dynamic source registration/read, extraction, reviewer and reviewed
+sowing/P-label projection ports. It does not start an HTTP server, create a
+checkpoint, resolve configurable module paths, or issue any grants. Supply
+the current field/workspace route approval and the trusted identity,
+registration, ownership/provenance, read, reviewer and exact projection
+selection functions explicitly from the executable host. A route approval
+only admits reachability; native operations still independently enforce
+applicable rights and review/qualification. The optional structured and fixed
+PDF lists do not authorize any unlisted slot.
+
+Use a private POSIX directory with the existing one-process custody requirement
+and executable `/usr/bin/pdftotext`. Windows Node is not a compatible host
+for this composition. The same runtime instance must serve all of its
+consumers; the underlying guard rejects duplicate opens in the same process,
+not a second process or network writer. The host must arrange deployment
+exclusivity and call the synchronous `close()` on shutdown. Missing or
+malformed checkpoint, stale/absent route approval, and incomplete authority
+ports fail closed. This is not a release approval or real-customer provisioning
+procedure.

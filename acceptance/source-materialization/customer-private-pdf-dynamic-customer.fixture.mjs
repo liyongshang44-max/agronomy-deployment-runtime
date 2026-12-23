@@ -26,8 +26,7 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
  const sourceSelection='approved-source-document-collection';
  const originMode=real?'TRUSTED_SOURCE_PROVENANCE':'AUTHORIZED_CUSTOMER_OWNER';
  let permitted=true,originCurrent=true,wrongProofScope=false,verifications=0,readAdmitted=true,reviewAdmitted=false,reviewRights=null;
- const makePort=()=>createCustomerPrivatePdfRegistrationPortV1({
-  testOnly:true,state:fx.state,fieldId:fx.fieldId,clock:fx.clock,
+ const registrationAuthority={
   resolveRegistration:({actor,fieldId,sourceSelection:chosen,operation})=>!permitted||chosen!==sourceSelection?null:{
    ...fx.scope,...refs,rightsEvaluator:licensingActor,fieldId,sourceSelection,operation,principalId:actor.principalId,
    status:'ACTIVE',purpose:'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL',mediaType:'application/pdf',
@@ -44,9 +43,9 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
     evidenceId:'isolated-local-publisher-or-ownership-evidence',validUntil:fx.until};
   },
   isSourceProofCurrent:({proof,originalHash})=>originCurrent&&proof.originalHash===originalHash
- });
-  const makeDynamic=(fieldId=fx.fieldId)=>createCustomerPrivatePdfDynamicReadbackV1({
-   testOnly:true,state:fx.state,fieldId,sourceSelections:[sourceSelection],clock:fx.clock,
+ };
+ const makePort=()=>createCustomerPrivatePdfRegistrationPortV1({...registrationAuthority,testOnly:true,state:fx.state,fieldId:fx.fieldId,clock:fx.clock});
+ const readAuthority={
    resolveReadAdmission:({actor,operation,fieldId,sourceSelection})=>(readAdmitted&&actor.principalId===fx.reader.principalId||reviewAdmitted&&actor.principalId===reviewer?.principalId)?{
     ...fx.scope,...refs,rightsEvaluator:licensingActor,principalId:actor.principalId,operation,fieldId,sourceSelection,
     status:'ACTIVE',purpose:'CUSTOMER_PRIVATE_AGRONOMY_SOURCE_ORIGINAL',admissionId:'test-independent-dynamic-source-read',
@@ -54,7 +53,8 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
    }:null,
    isSourceProofCurrent:({proof,originalHash,uploader})=>originCurrent&&originalHash===sourceEvidenceHash&&
     uploader.principalId===fx.uploader.principalId&&proof.evidenceId==='isolated-local-publisher-or-ownership-evidence'
-  });
+ };
+ const makeDynamic=(fieldId=fx.fieldId)=>createCustomerPrivatePdfDynamicReadbackV1({...readAuthority,testOnly:true,state:fx.state,fieldId,sourceSelections:[sourceSelection],clock:fx.clock});
   const makeDraft=(country=targetCountry)=>createCustomerPrivatePdfK02DraftPortV1({testOnly:true,state:fx.state,fieldId:fx.fieldId,pdfSlots:[],
    dynamicReadback:makeDynamic(),targetCountry:country,clock:fx.clock});
  const registrationPort=Object.freeze({mode:'TEST_ONLY',
@@ -62,12 +62,11 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
  const dynamicReadback=Object.freeze({mode:'TEST_ONLY',listOriginals:input=>makeDynamic().listOriginals(input),listOriginalsWithReviewStatus:input=>makeDynamic().listOriginalsWithReviewStatus(input),
   readOriginal:input=>makeDynamic().readOriginal(input),resolveOriginalAdmission:input=>makeDynamic().resolveOriginalAdmission(input)});
  const draftPort=Object.freeze({mode:'TEST_ONLY',draftClaims:input=>makeDraft().draftClaims(input)});
- const makeReviewer=()=>createCustomerPrivatePdfK03ReviewPortV1({testOnly:true,state:fx.state,fieldId:fx.fieldId,pdfSlots:[],
-  dynamicReadback:makeDynamic(),sourceSelections:[sourceSelection],clock:fx.clock,
-  resolveReviewSelection:({actor,slotId,fieldId})=>reviewAdmitted&&reviewRights&&actor.principalId===reviewer?.principalId?
+ const resolveReviewSelection=({actor,slotId,fieldId})=>reviewAdmitted&&reviewRights&&actor.principalId===reviewer?.principalId?
    {...fx.scope,...reviewRights,rightsPolicyRef:refs.rightsPolicyRef,rightsEvaluator:licensingActor,principalId:reviewer.principalId,
-    jurisdiction:'KH',status:'ACTIVE',validUntil:fx.until,slotId,fieldId}:null
- });
+    jurisdiction:'KH',status:'ACTIVE',validUntil:fx.until,slotId,fieldId}:null;
+ const makeReviewer=()=>createCustomerPrivatePdfK03ReviewPortV1({testOnly:true,state:fx.state,fieldId:fx.fieldId,pdfSlots:[],
+  dynamicReadback:makeDynamic(),sourceSelections:[sourceSelection],clock:fx.clock,resolveReviewSelection});
  const reviewerPort=Object.freeze({mode:'TEST_ONLY',listOriginals:input=>makeReviewer().listOriginals(input),listCompilations:input=>makeReviewer().listCompilations(input),
   listCandidates:input=>makeReviewer().listCandidates(input),reviewCandidate:input=>makeReviewer().reviewCandidate(input)});
  function grantPdfReview(){
@@ -105,7 +104,10 @@ export function createDynamicPdfCustomerFixtureV1({original,real=false,actor,rev
   setRegistrationAdmitted:value=>{permitted=value;},setWrongProofScope:value=>{wrongProofScope=value;},
   get verificationCount(){return verifications;},get state(){return fx.state;},reopen:fx.reopen,close:fx.close,
   // Negative test-only access to a different field to prove binding.
-  makeDynamic,makeDraft
+  makeDynamic,makeDraft,statePath:fx.statePath,clock:fx.clock,until:fx.until,
+  runtimeAuthority:Object.freeze({...registrationAuthority,...readAuthority,
+    isSourceProofCurrent:input=>input.uploader?readAuthority.isSourceProofCurrent(input):registrationAuthority.isSourceProofCurrent(input),
+    resolveOriginalAdmission:fx.resolveOriginalAdmission,resolveReviewSelection}),
  });
 }
 
