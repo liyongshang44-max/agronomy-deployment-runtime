@@ -73,37 +73,53 @@ for(const real of [false,true])test(real?'Exact real PDF native single-writer ho
  }finally{run?.close();fx.close();}
 });
 
-test('same runtime reopens independent native K04 proofs for sowing or P-label only',async()=>{
+test('cold-restored private checkpoint retains exact native K04 proofs without restoring revoked authority',async()=>{
  const {createReviewedPdfSowingProjectionFixtureV2:fixture,scope}=await import('./reviewed-pdf-sowing-field-projection-v2.fixture.mjs');
  const {REVIEWED_PDF_PHOSPHORUS_LABEL_USE_V1:use}=await import('../../deploy/adr-pilot-host/reviewed-pdf-phosphorus-label-projection-v1.mjs');
  const product_label='TEST_ONLY independent mineral P',label_version='label-rev-3',program_fact_id='test-exact-plan';
  for(const phosphorus of [false,true]){
   const e=await fixture(undefined,phosphorus?{assertionOverrides:{phosphorus:'Mineral single phosphorus fertilizer label: '+product_label+
-   '; label version: '+label_version+'; market: NL; N: 0%; P2O5: 20%; K2O: 0%'},uses:{phosphorus:use},rightsPurpose:use}:{automatic:true});
+   '; label version: '+label_version+'; market: NL; N: 0%; P2O5: 20%; K2O: 0%'},uses:{phosphorus:use},rightsPurpose:use,automatic:true}:{automatic:true});
   const {fx,saved,manager}=e;
   let rt;
   try{
-   const fields=phosphorus?e.publishTestChains():await e.publishAutomaticTestChains();
+   const fields=await e.publishAutomaticTestChains();
    const selected=phosphorus?{...saved,usage:use,program_fact_id,qualifiedKnowledgeRef:fields.phosphorus.qualifiedKnowledgeRef,
     selected_product:{product_label,label_version,product_fact_id:'verified-declaration'}}:{...saved,fields};
    const session={};
    const authority={...fx.runtimeAuthority,assertRouteAdmission:()=>true,authenticateCustomer:key=>key===session?manager:null,
     resolveSowingSelection:()=>phosphorus?null:selected,resolvePhosphorusSelection:()=>phosphorus?selected:null};
    e.grantRights();fx.state.close();
-   rt=open({testOnly:true,statePath:fx.statePath,clock:fx.clock,authority,
-    route:{mode:'TEST_ONLY',fieldId:scope.field_id,approvalRef:'isolated-k04-proof',validUntil:fx.until,pdfSlots:[],sourceSelections:[fx.sourceSelection]}});
+   const config={testOnly:true,statePath:fx.statePath,clock:fx.clock,authority,
+    route:{mode:'TEST_ONLY',fieldId:scope.field_id,approvalRef:'isolated-k04-proof',validUntil:fx.until,pdfSlots:[],sourceSelections:[fx.sourceSelection]}};
+   rt=open(config);
    const req={scope,season_id:saved.season_id};
+   const project=()=>phosphorus?rt.projectPhosphorus(session,{...req,program_fact_id}):rt.projectSowing(session,req);
+   const result=project();
    if(phosphorus){
-    const result=rt.projectPhosphorus(session,{...req,program_fact_id});
     assert.equal(result.science_use,'LABEL_IDENTITY_ONLY_NOT_APPLICATION_AUTHORITY');
     assert.equal(result.p_fertilizer.p2o5_mass_pct,20);
    }else{
-    const result=rt.projectSowing(session,req);
     assert.deepEqual(result.reviewed_reference.density,{basis:'SOWN_SEEDS_PER_HA',range:[80000,84000]});
     assert.deepEqual(result.reviewed_reference.depth_cm,[3,5]);
    }
+   // Cold copy after releasing the sole writer; no new grant or bootstrap.
+   const original=await rt.dynamicReadback.readOriginal({actor:manager,slotId:e.slotId,assertCurrent:async()=>{}});
+   rt.close();
+   const snapshot=readFileSync(fx.statePath),restoreDir=join(dirname(fx.statePath),'cold-private-restore');
+   mkdirSync(restoreDir,{mode:0o700});
+   const restored=join(restoreDir,'state.json');
+   writeFileSync(restored,snapshot,{flag:'wx',mode:0o600});
+   rt=open({...config,statePath:restored});
+   assert.deepEqual(project(),result);
+   const recovered=await rt.dynamicReadback.readOriginal({actor:manager,slotId:e.slotId,assertCurrent:async()=>{}});
+   assert.equal(recovered.originalHash,original.originalHash);
+   assert.deepEqual(readFileSync(restored),snapshot);
+   assert.deepEqual(readFileSync(fx.statePath),snapshot);
    fx.revokeSourceProof();
-   assert.throws(()=>phosphorus?rt.projectPhosphorus(session,{...req,program_fact_id}):rt.projectSowing(session,req),/DYNAMIC_ORIGIN_NOT_CURRENT/);
+   assert.throws(project,/DYNAMIC_ORIGIN_NOT_CURRENT/);
+   await assert.rejects(rt.dynamicReadback.readOriginal({actor:manager,slotId:e.slotId,assertCurrent:async()=>{}}));
+   assert.deepEqual(readFileSync(restored),snapshot);
   }finally{rt?.close();fx.close();}
  }
 });
