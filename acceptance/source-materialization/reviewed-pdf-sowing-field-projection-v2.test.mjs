@@ -57,3 +57,7 @@ test('actual ACIAR PDF retained as source never inherits any NL fixture sowing a
   assert.equal(real.fx.state.counts().records.QualifiedKnowledge,undefined);
  }finally{valid.fx.close();real.fx.close();}
 });
+
+test('authored explicit source PDF passes actual dynamic K02, independent K03, separate test K04 and exact projection; not hand-materialized',async()=>{
+ const e=await fixture(undefined,{automatic:true});try{const fields=await e.publishAutomaticTestChains();e.grantRights();const p=e.project({fields});assert.deepEqual(p.reviewed_reference.density,{basis:'SOWN_SEEDS_PER_HA',range:[80000,84000]});assert.deepEqual(p.reviewed_reference.depth_cm,[3,5]);assert.equal(e.fx.state.counts().records.ClaimCandidate,2);assert.equal(e.fx.state.counts().records.SourceFaithfulReviewDecision,2);e.fx.reopen();assert.deepEqual(e.project({fields}),p);console.log('PASS EXPLICIT_AUTHORED_PDF_DYNAMIC_K02_K03_K04_TO_EXACT_SOWING_REFERENCE_TEST_ONLY');}finally{e.fx.close();}
+});

@@ -175,3 +175,6 @@ export function createReviewedPdfSowingFieldProjectionV2({testOnly,ledger,artifa
    common,field_grant_ref:a.field_grant_ref,boundary_sha256:a.boundary_sha256};
  }});
 }
+
+// Shared bounded PDF-byte/page verification; does not transfer sowing applicability.
+export {pdfPages as readReviewedPdfPagesV1,evidence as verifyReviewedPdfWholeLineV1};

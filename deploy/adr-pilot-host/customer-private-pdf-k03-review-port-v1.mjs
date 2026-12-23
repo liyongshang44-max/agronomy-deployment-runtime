@@ -1,4 +1,5 @@
 // Isolated reviewer host seam, NOT an identity provider, HTTP route, or scientific-use grant.
+import {explicitSowingContextRevision,explicitSowingContextForReview} from './customer-private-pdf-explicit-sowing-context-v3.mjs';
 import {documentCountryFromTitleEvidence,supportedCropFromTitleEvidence} from './customer-private-pdf-title-context-v1.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {assertAuthorityRef,sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
@@ -18,6 +19,7 @@ const requestKeys=(x,k)=>x&&Object.keys(x).length===k.length&&k.every(key=>Objec
 const kinds=(ledger,ref,kind)=>{const r=ledger.resolve(assertAuthorityRef(ref));if(r?.ref.kind!==kind)throw fail('PRIVATE_PDF_REVIEW_SELECTION_DENIED');return r;};
 
 function titleContextForReview(families,metadata){
+ if(metadata.sourceContextRevision===explicitSowingContextRevision)return explicitSowingContextForReview(families,metadata);
  const adjudication={},evidence=[];
  for(const [family,record] of Object.entries(families)){
   if(record.status==='NOT_REPORTED'&&record.dimensions?.length===0){adjudication[family]=[];continue;}
