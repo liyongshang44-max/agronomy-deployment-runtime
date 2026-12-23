@@ -1,4 +1,5 @@
 // Isolated reviewer host seam, NOT an identity provider, HTTP route, or scientific-use grant.
+import {documentCountryFromTitleEvidence,supportedCropFromTitleEvidence} from './customer-private-pdf-title-context-v1.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {assertAuthorityRef,sameAuthorityRef} from '../../packages/contracts/src/authority.mjs';
 import {authorizeKnowledgeInspection,recordAuthorizationDecision} from '../../packages/authorization/src/index.mjs';
@@ -20,13 +21,13 @@ function titleContextForReview(families,metadata){
  const adjudication={},evidence=[];
  for(const [family,record] of Object.entries(families)){
   if(record.status==='NOT_REPORTED'&&record.dimensions?.length===0){adjudication[family]=[];continue;}
-  const expected=family==='BIOLOGICAL'?['document.crop.identity','MAIZE','crop.code','Maize']:
-   family==='JURISDICTION_ECONOMIC'?['document.regional.scope','KH','document.region.country','A Guide to Upland Production in Cambodia']:null;
+  const expected=family==='BIOLOGICAL'?['document.crop.identity',metadata.documentCropHint,'crop.code',supportedCropFromTitleEvidence]:
+   family==='JURISDICTION_ECONOMIC'?['document.regional.scope',metadata.documentRegionHint,'document.region.country',documentCountryFromTitleEvidence]:null;
   const d=record.dimensions?.[0],loc=d?.sourceLocator,c=loc?.coordinates;
   if(metadata.sourceContextRevision!=='RETAINED_PDF_TITLE_SOURCE_CONTEXT_V2'||record.status!=='REPORTED'||
-     record.dimensions?.length!==1||!expected||d.semanticHint!==expected[0]||d.valueCandidate!==expected[1]||
+     record.dimensions?.length!==1||!expected?.[1]||d.semanticHint!==expected[0]||d.valueCandidate!==expected[1]||
      d.supportClass!=='EXPLICIT_SOURCE'||loc?.kind!=='DOCUMENT_COORDINATE'||loc.scheme!=='PDF_PAGE_TEXT_V1'||
-     c?.page!==1||typeof c.evidenceText!=='string'||c.evidenceText.toLowerCase()!==expected[3].toLowerCase()||
+     c?.page!==1||typeof c.evidenceText!=='string'||expected[3](c.evidenceText)!==d.valueCandidate||
      !Number.isSafeInteger(c.start)||c.start<0||c.endExclusive!==c.start+c.evidenceText.length||
      c.pageTextHash!==metadata.titlePageTextHash||digest(c.evidenceText)!==loc.evidenceHash)
    return {adjudication:null,evidence:[]};

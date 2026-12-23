@@ -88,3 +88,31 @@ for(const real of [false,true])test(real?'native ACIAR PDF draft uses K02 with v
    'ScientificCompilerDefinition','Source','SourceArtifact','SourceContextCandidate']);
  }finally{fx.close();}
 });
+
+for(const [name,titleLines] of [
+ ['missing region',['Field Crop Manual: Corn']],
+ ['unrecognized region',['Field Crop Manual: Maize','A Guide to Upland Production in Atlantis']],
+ ['country substring only',['Field Crop Manual: Corn','A Guide to Upland Production in United States Corn Belt']],
+ ['unsupported crop',['Field Crop Manual: Wheat','A Guide to Upland Production in Portugal']]
+]) test('authored PDF title leaves '+name+' unreported, not inferred from configuration',async()=>{
+ const original=makeSowingPreviewPdf({titleLines});
+ const actor={type:'USER',principalId:'test-title-actor',organizationId:'test-title-org',tenantId:'test-title-tenant'};
+ const fx=createDurableCustomerPdfFixtureV1({original,actor,sourceCountryHint:'NL',targetCountry:'NL'});
+ const request={actor,slotId:fx.slotId,assertCurrent:async()=>{}};
+ try{
+  await fx.guardedPort.intakeOriginal({...request,bytes:original});
+  fx.grantPdfExtraction();
+  const pending=await fx.draftPort.draftClaims({...request,page:1});
+  assert.equal(pending.targetDisposition,'PENDING_INDEPENDENT_REVIEW');
+  fx.state.withTransaction({write:false,run:({ledger})=>{
+   const compilation=ledger.resolve(pending.compilationRef).semanticPayload;
+   assert.equal(compilation.runMetadata.documentRegionHint,null);
+   assert.equal(compilation.runMetadata.documentCropHint,name==='unsupported crop'?null:'MAIZE');
+   assert.equal(compilation.claimCandidateRefs.length,2);
+   for(const ref of compilation.sourceContextCandidateRefs){
+    const context=ledger.resolve(ref).semanticPayload.contextFamilies;
+    assert.deepEqual(context.JURISDICTION_ECONOMIC,{status:'NOT_REPORTED',dimensions:[]});
+   }
+  }});
+ }finally{fx.close();}
+});

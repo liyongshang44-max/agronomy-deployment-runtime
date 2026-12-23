@@ -9,9 +9,9 @@ import {createCustomerPrivatePdfK03ReviewPortV1} from '../../deploy/adr-pilot-ho
 import {createDurableCustomerPdfFixtureV1,aciarPdfSha256,makeSowingPreviewPdf} from './customer-private-pdf-durable.fixture.mjs';
 
 const fixturePath=process.env.GEOX_TEST_ACIAR_MAIZE_PDF;
-for(const real of [false,true])test(real?'real ACIAR PDF: independent reviewer explicitly accepts retained title context without field applicability':
- 'authored PDF: trusted reviewer accepts a source assertion only, then reopens review',{skip:real&&!fixturePath},async()=>{
- const original=real?readFileSync(fixturePath):makeSowingPreviewPdf(), page=real?22:1;
+for(const mode of ['no-cover','Portugal','real']){const real=mode==='real',other=mode==='Portugal';test(real?'real ACIAR PDF: independent reviewer explicitly accepts retained title context without field applicability':
+ other?'authored Corn Portugal PDF title uses dynamic K02 and K03 country mapping':'authored PDF: trusted reviewer accepts a source assertion only, then reopens review',{skip:real&&!fixturePath},async()=>{
+ const original=real?readFileSync(fixturePath):makeSowingPreviewPdf({titleLines:other?['Field Crop Manual: Corn','A Guide to Upland Production in Portugal']:[]}), page=real?22:1;
  const hash=sourceContentHash(original);
  if(real)assert.equal(hash,aciarPdfSha256);
  const fx=createDurableCustomerPdfFixtureV1({original,real,sourceCountryHint:real?'KH':'NL',targetCountry:'NL'});
@@ -61,10 +61,10 @@ for(const real of [false,true])test(real?'real ACIAR PDF: independent reviewer e
   }
   const target={...request,claimCandidateRef:pending.candidates[0].claimCandidateRef,
    disposition:'ACCEPT_SOURCE_FAITHFUL',reasonCodes:[]};
-  if(real){
+  if(real||other){
    assert.equal(pending.targetDisposition,'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED');
    const citations=pending.candidates[0].sourceContextEvidence;
-   assert.deepEqual(citations.map(c=>[c.family,c.value,c.page]),[['BIOLOGICAL','MAIZE',1],['JURISDICTION_ECONOMIC','KH',1]]);
+   assert.deepEqual(citations.map(c=>[c.family,c.value,c.page]),[['BIOLOGICAL','MAIZE',1],['JURISDICTION_ECONOMIC',real?'KH':'PT',1]]);
    assert.ok(citations.every(c=>sourceContentHash(Buffer.from(c.evidenceText))===c.evidenceHash));
    await assert.rejects(makePort().reviewCandidate(target),{code:'PRIVATE_PDF_REVIEW_EXPLICIT_CONTEXT_ADJUDICATION_REQUIRED'});
    await assert.rejects(makePort().reviewCandidate({...target,contextAdjudication:{BIOLOGICAL:[{semanticId:'wrong.semantic.id',valueType:'CATEGORY'}]}}),
@@ -91,4 +91,4 @@ for(const real of [false,true])test(real?'real ACIAR PDF: independent reviewer e
   assert.equal(fx.state.counts().records.SourceFaithfulReviewDecision,1);
   assert.equal(fx.state.counts().records.QualifiedKnowledge,undefined);
  }finally{fx.close();}
-});
+});}

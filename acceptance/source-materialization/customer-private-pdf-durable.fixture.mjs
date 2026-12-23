@@ -11,8 +11,10 @@ import {openDurableCustomerSourceStateV1} from '../../deploy/adr-pilot-host/cust
 import {createCustomerPrivatePdfK02DraftPortV1} from '../../deploy/adr-pilot-host/customer-private-pdf-k02-draft-port-v1.mjs';
 import {createCustomerPrivatePdfGuardedPortV1} from '../../deploy/adr-pilot-host/customer-private-pdf-guarded-port-v1.mjs';
 export const aciarPdfSha256='sha256:5e9e64e89b304bd2a6311f148172352652870e1d860febcbf8b656606f1ee512';
-export function makeSowingPreviewPdf(){
- const stream='BT /F1 14 Tf 50 740 Td (Planting depth of 2 to 5 cm.) Tj 0 -24 Td (Plant population ranges from 53,000 to 66,000 plants/ha.) Tj ET';
+export function makeSowingPreviewPdf({titleLines=[]}={}){
+ const lines=[...titleLines,'Planting depth of 2 to 5 cm.','Plant population ranges from 53,000 to 66,000 plants/ha.'];
+ const literal=line=>line.replace(/[()\\]/g,'\\$&');
+ const stream='BT /F1 14 Tf 50 740 Td '+lines.map((line,i)=>(i?'0 -24 Td ':'')+'('+literal(line)+') Tj').join(' ')+' ET';
  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',

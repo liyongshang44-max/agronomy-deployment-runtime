@@ -1,5 +1,6 @@
 // TEST_ONLY native composition. No route, external extractor, review decision,
 // qualification, or plan-adoption authority.
+import {parseControlledPdfTitle} from './customer-private-pdf-title-context-v1.mjs';
 import {execFile} from 'node:child_process';
 import {isDeepStrictEqual} from 'node:util';
 import {createCustomerPrivateOriginalIntakeV1} from './customer-private-original-intake-v1.mjs';
@@ -31,14 +32,13 @@ async function verifiedPageText(bytes,page){
  });
  const frames=output.split('\f');
  if(frames.length!==2||frames[1].trim())throw fail('PRIVATE_PDF_DRAFT_PAGE_FRAMING_INVALID');
- return frames[0].replace(/\s+/g,' ').trim();
+ return {text:frames[0].replace(/\s+/g,' ').trim(),lines:frames[0].split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean)};
 }
 
-function titleSourceContext(text){
+function titleSourceContext({text,lines}){
  const families=Object.fromEntries(SOURCE_CONTEXT_FAMILIES.map(f=>[f,{status:'NOT_REPORTED',dimensions:[]}]));
- // Recognize this explicit bibliographic form only; arbitrary mentions are not source scope.
- const title=/^Field Crop Manual:\s*(Maize)\s+(A Guide to Upland Production in (Cambodia))\b/i.exec(text);
- if(!title)return {families,region:null,crop:null,titlePageTextHash:digestText(text)};
+ const {crop,cropEvidence,region,regionEvidence}=parseControlledPdfTitle(lines);
+ if(!crop)return {families,region:null,crop:null,titlePageTextHash:digestText(text)};
  const titlePageTextHash=digestText(text);
  function dimension(hint,value,evidenceText){
   const start=text.indexOf(evidenceText);
@@ -47,9 +47,9 @@ function titleSourceContext(text){
     coordinates:{page:1,evidenceText,start,endExclusive:start+evidenceText.length,pageTextHash:titlePageTextHash,
      offsetUnit:'UTF16_CODE_UNIT',normalizer:normalizedTextV1},evidenceHash:digestText(evidenceText)}};
  }
- families.BIOLOGICAL={status:'REPORTED',dimensions:[dimension('document.crop.identity','MAIZE',title[1])]};
- families.JURISDICTION_ECONOMIC={status:'REPORTED',dimensions:[dimension('document.regional.scope','KH',title[2])]};
- return {families,region:'KH',crop:'MAIZE',titlePageTextHash};
+ families.BIOLOGICAL={status:'REPORTED',dimensions:[dimension('document.crop.identity',crop,cropEvidence)]};
+ if(region)families.JURISDICTION_ECONOMIC={status:'REPORTED',dimensions:[dimension('document.regional.scope',region,regionEvidence)]};
+ return {families,region,crop,titlePageTextHash};
 }
 
 function propose(page,text,context){
@@ -110,7 +110,7 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
   }});
   const pageText=await verifiedPageText(original.bytes,page);
   const context=titleSourceContext(page===1?pageText:await verifiedPageText(original.bytes,1));
-  const {claims,pageTextHash}=propose(page,pageText,context);
+  const {claims,pageTextHash}=propose(page,pageText.text,context);
   // The prior enum is retained for UI interoperability; evidence is the title, not the configuration hint.
   const status=context.region&&targetCountry&&context.region!==targetCountry?'OUTSIDE_SOURCE_COUNTRY_HINT_NOT_APPLIED':'PENDING_INDEPENDENT_REVIEW';
   const shape={originalHash:original.hash,page,targetDisposition:status,scientificUse:'NOT_GRANTED_BY_DRAFT',productionAuthority:false};
@@ -146,7 +146,7 @@ export function createCustomerPrivatePdfK02DraftPortV1({testOnly,state,fieldId,p
    const {result}=new ScientificCompiler({ledger,sourceRegistry:registry}).materializeCompilationProposal({
     compilationLogicalId:logicalId,version,sourceArtifactRef:original.ref,compilerDefinitionRef:def.ref,
     proposal:{claims,runMetadata:{reviewState:'PENDING_INDEPENDENT_REVIEW',pageTextHash,sourceContextRevision:contextVersion,titlePageTextHash:context.titlePageTextHash,documentRegionHint:context.region,
-     documentCropHint:context.crop,documentContextEvidence:context.region?'RETAINED_PDF_TITLE_PAGE':'NOT_REPORTED',targetCountry,targetDisposition:status}},
+     documentCropHint:context.crop,documentContextEvidence:context.crop?'RETAINED_PDF_TITLE_PAGE':'NOT_REPORTED',targetCountry,targetDisposition:status}},
     audit:{eventId:logicalId+':extract',occurredAt,actor:auditActor,inputRefs:[...new Map(refs.map(r=>[JSON.stringify(r),r])).values()]}
    });
    rights();
